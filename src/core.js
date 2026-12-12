@@ -106,12 +106,13 @@ async function loadAll() {
   for (const k in d) if (c[k] === undefined) c[k] = d[k];
   if (!S.empresas.length) {
     const seeds = [
-      { nomeFantasia: 'Gradual', razaoSocial: 'Gradual Terceirização', cor: '#0e7c4a', status: 'Ativo', segmento: 'Terceirização' },
-      { nomeFantasia: 'Corin Vigilância', razaoSocial: 'Corin Vigilância Patrimonial', cor: '#13284b', status: 'Ativo', segmento: 'Vigilância patrimonial' },
-      { nomeFantasia: 'Corin Apoio', razaoSocial: 'Corin Apoio e Serviços', cor: '#1d3a6b', status: 'Pendente de confirmação cadastral', segmento: 'Apoio e serviços', obs: 'Cadastro sujeito a confirmação.' }
+      { nomeFantasia: 'Gradual', razaoSocial: 'Gradual Terceirização', grupo: 'Gradual', cor: '#0e7c4a', status: 'Ativo', segmento: 'Terceirização' },
+      { nomeFantasia: 'Corin Vigilância', razaoSocial: 'Corin Vigilância Patrimonial', grupo: 'Corin', cor: '#13284b', status: 'Ativo', segmento: 'Vigilância patrimonial' },
+      { nomeFantasia: 'Corin Apoio', razaoSocial: 'Corin Apoio e Serviços', grupo: 'Corin', cor: '#1d3a6b', status: 'Pendente de confirmação cadastral', segmento: 'Apoio e serviços', obs: 'Cadastro sujeito a confirmação.' }
     ];
     for (const e of seeds) await save('empresas', Object.assign({ id: uid(), cnpj: '', endereco: '', responsavel: '', telefone: '', email: '', logo: '' }, e), { silent: true });
   }
+  for (const e of S.empresas) if (!e.grupo) { e.grupo = /corin/i.test((e.razaoSocial || '') + ' ' + (e.nomeFantasia || '')) ? 'Corin' : 'Gradual'; await DB.put('empresas', e); }
 }
 /* gravação com autosave, auditoria e atualização do estado */
 async function save(store, obj, opt = {}) {
@@ -144,7 +145,7 @@ async function removeRec(store, id, desc) {
   markSaved();
 }
 async function audit(acao, store, recId, desc) {
-  const l = { id: uid(), ts: Date.now(), acao, store, recId, desc: String(desc || '').slice(0, 300) };
+  const l = { id: uid(), ts: Date.now(), acao, store, recId, desc: String(desc || '').slice(0, 300), quem: typeof SESS !== 'undefined' && SESS.perfil ? PERFIS[SESS.perfil] + ' · ' + ESCOPOS[SESS.escopo] : '' };
   S.log.push(l); await DB.put('log', l);
   if (S.log.length > 6000) { const old = S.log.sort((a, b) => a.ts - b.ts).splice(0, S.log.length - 5000); for (const o of old) await DB.del('log', o.id); }
 }
@@ -172,8 +173,11 @@ const PREF = {
   get(k, d) { try { const v = localStorage.getItem('gf360.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('gf360.' + k, JSON.stringify(v)); } catch (e) { } }
 };
-const UI = { empresa: PREF.get('empresa', ''), comp: PREF.get('comp', curComp()), route: 'dashboard', page: {}, sort: {}, q: {}, f: {}, charts: [] };
+const UI = { empresa: PREF.get('empresa', ''), comp: PREF.get('comp', curComp()), route: 'dashboard', allowed: null, page: {}, sort: {}, q: {}, f: {}, charts: [] };
 /* filtros globais */
-const matchEmp = r => !UI.empresa || recEmp(r) === UI.empresa;
+const empOk = eid => UI.empresa ? eid === UI.empresa : (!UI.allowed || UI.allowed.includes(eid));
+const matchEmp = r => empOk(recEmp(r));
+const empDef = () => UI.empresa || (UI.allowed && UI.allowed.length === 1 ? UI.allowed[0] : '');
+const visEmpresas = () => S.empresas.filter(e => !UI.allowed || UI.allowed.includes(e.id));
 const matchComp = r => !UI.comp || UI.comp === '*' || r.comp === UI.comp;
 function refreshIcons(root) { if (window.lucide) try { lucide.createIcons({ attrs: { class: 'lucide' }, nameAttr: 'data-lucide' }); } catch (e) { } }

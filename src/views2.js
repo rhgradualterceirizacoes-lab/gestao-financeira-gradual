@@ -11,7 +11,7 @@ V.planos = h => crudView('planos', h);
 
 V.faturamento = host => {
   const c = compReal();
-  const cts = S.contratos.filter(x => !x.arquivado && (x.status || 'Ativo') === 'Ativo' && (!UI.empresa || x.empresaId === UI.empresa));
+  const cts = S.contratos.filter(x => !x.arquivado && (x.status || 'Ativo') === 'Ativo' && empOk(x.empresaId));
   const nfs = S.notas.filter(n => n.comp === c && matchEmp(n));
   const rows = cts.map(x => { const ns = nfs.filter(n => n.contratoId === x.id); const v = ns.filter(n => !['Cancelada', 'Substituída'].includes(n.status)); return { id: x.id, c: x, ns, v, st: !v.length ? 'A faturar' : v.every(n => n.status === 'Enviada') ? 'Enviada' : v.some(n => n.status === 'Pendente') ? 'Pendente' : 'Emitida' }; });
   const val = nfs.filter(n => !['Cancelada', 'Substituída'].includes(n.status));
@@ -34,7 +34,7 @@ V.fgts = host => {
   $$('[data-tab]', host).forEach(b => b.onclick = () => go('fgts?tab=' + b.dataset.tab));
   const b = $('#fgb', host);
   if (tab === 'lista') return crudView('fgtsLista', b);
-  const cts = S.contratos.filter(c => !c.arquivado && (!UI.empresa || c.empresaId === UI.empresa)).sort((a, b) => a.nome.localeCompare(b.nome));
+  const cts = S.contratos.filter(c => !c.arquivado && empOk(c.empresaId)).sort((a, b) => a.nome.localeCompare(b.nome));
   const cell = (c, m) => S.fgts.find(f => f.contratoId === c.id && f.mes === m && (f.ano || 0) === +F.ano);
   const cor = s => ({ 'Concluído': '#16a34a', 'Enviado': '#0e7c4a', 'Pendente': '#d4a106', 'Em andamento': '#2563eb', 'Em conferência': '#1d3a6b', 'Atrasado': '#dc2626', 'Não aplicável': '#94a3b8', 'Não iniciado': '#cbd5e1' }[s] || '#cbd5e1');
   b.innerHTML = `<div class="toolbar"><b>Ano:</b><select id="fga">${optList([{ v: 0, l: 'Não informado (importação)' }].concat([...new Set(anos.filter(Boolean).concat([new Date().getFullYear(), new Date().getFullYear() - 1]))].sort().map(a => ({ v: a, l: a }))), F.ano)}</select>${+F.ano === 0 ? '<span class="tag warn">Registros importados da coluna “junho” sem ano — confirme o ano para integrá-los ao histórico.</span><button class="btn sm" id="fgconf">Confirmar ano…</button>' : ''}<span class="sp"></span><div class="legend" style="margin:0">${['Concluído', 'Pendente', 'Em andamento', 'Atrasado', 'Não aplicável', 'Não iniciado'].map(s => `<span><i style="background:${cor(s)}"></i>${s}</span>`).join('')}</div>${exportMenu()}</div>
@@ -95,9 +95,9 @@ function extratoView(b, mv) {
 const contaNome = id => { const c = S.contas.find(x => x.id === id); return c ? `${c.banco} ${c.agencia || ''}/${c.conta || ''}` : ''; };
 function contasView(b) {
   b.innerHTML = `<div class="grid g2"><div class="card"><h3>${icon('landmark')} Contas bancárias<span class="sp"></span><button class="btn sm p" id="cnew">${icon('plus')} Conta</button></h3><div id="ctl"></div></div><div class="card"><h3>${icon('arrow-left-right')} Transferências entre contas próprias<span class="sp"></span><button class="btn sm p" id="tnew">${icon('plus')} Transferência</button></h3><div id="trl"></div></div></div>`;
-  const cF = [{ k: 'empresaId', l: 'Empresa', t: 'empresa', req: true, w: 'w6', def: () => UI.empresa }, { k: 'banco', l: 'Banco', req: true, w: 'w6' }, { k: 'agencia', l: 'Agência', w: 'w4' }, { k: 'conta', l: 'Conta', w: 'w4' }, { k: 'descricao', l: 'Descrição', w: 'w4' }, { k: 'saldoInicial', l: 'Saldo de abertura', t: 'money', w: 'w6' }, { k: 'dataSaldo', l: 'Data do saldo de abertura', t: 'date', w: 'w6' }];
+  const cF = [{ k: 'empresaId', l: 'Empresa', t: 'empresa', req: true, w: 'w6', def: empDef }, { k: 'banco', l: 'Banco', req: true, w: 'w6' }, { k: 'agencia', l: 'Agência', w: 'w4' }, { k: 'conta', l: 'Conta', w: 'w4' }, { k: 'descricao', l: 'Descrição', w: 'w4' }, { k: 'saldoInicial', l: 'Saldo de abertura', t: 'money', w: 'w6' }, { k: 'dataSaldo', l: 'Data do saldo de abertura', t: 'date', w: 'w6' }];
   const tF = [{ k: 'data', l: 'Data', t: 'date', req: true, def: today(), w: 'w4' }, { k: 'origem', l: 'Conta de origem', t: 'select', req: true, opts: () => S.contas.map(c => ({ v: c.id, l: contaNome(c.id) })), w: 'w4' }, { k: 'destino', l: 'Conta de destino', t: 'select', req: true, opts: () => S.contas.map(c => ({ v: c.id, l: contaNome(c.id) })), w: 'w4', valid: (v, o) => v === o.origem ? 'Origem e destino devem ser diferentes.' : '' }, { k: 'valor', l: 'Valor', t: 'money', req: true, min: 0.01, w: 'w4' }, { k: 'descricao', l: 'Descrição', w: 'w8' }];
-  const lista = S.contas.filter(c => !UI.empresa || c.empresaId === UI.empresa);
+  const lista = S.contas.filter(c => empOk(c.empresaId));
   renderTable($('#ctl', b), { id: 'contas', rows: lista, paginate: false, cols: [{ k: 'banco', l: 'Banco', f: r => `<b>${esc(r.banco)}</b><div class="small muted">${esc(r.agencia || '')}/${esc(r.conta || '')} ${esc(r.descricao || '')}</div>` }, { k: 'emp', l: 'Empresa', f: r => esc(empNome(r.empresaId)) }, mCol('saldoInicial', 'Abertura'), mCol('atual', 'Saldo atual', r => saldoConta(r, today()))], actions: r => `<button class="btn sm" data-ce="${r.id}">${icon('pencil')}</button><button class="btn sm d" data-cd="${r.id}">${icon('trash-2')}</button>`, empty: 'Nenhuma conta cadastrada.',
     bind: h => { $$('[data-ce]', h).forEach(x => x.onclick = () => openForm({ title: 'Conta bancária', fields: cF, rec: S.contas.find(c => c.id === x.dataset.ce), onSave: async o => { await save('contas', Object.assign(S.contas.find(c => c.id === x.dataset.ce), o)); render(); } })); $$('[data-cd]', h).forEach(x => x.onclick = async () => { if (await confirmDlg('Excluir conta? Lançamentos vinculados ficarão sem conta.', { danger: true })) { await removeRec('contas', x.dataset.cd); render(); } }); } });
   renderTable($('#trl', b), { id: 'transf', rows: S.transferencias.slice().sort((a, b) => b.data.localeCompare(a.data)), cols: [dCol('data', 'Data'), { k: 'o', l: 'Origem → destino', f: r => esc(contaNome(r.origem)) + ' → ' + esc(contaNome(r.destino)) }, mCol('valor', 'Valor'), { k: 'descricao', l: 'Descrição' }], actions: r => `<button class="btn sm d" data-td="${r.id}">${icon('trash-2')}</button>`, empty: 'Nenhuma transferência.', bind: h => $$('[data-td]', h).forEach(x => x.onclick = async () => { if (await confirmDlg('Excluir transferência?', { danger: true })) { await removeRec('transferencias', x.dataset.td); render(); } }) });
@@ -153,7 +153,7 @@ V.documentos = host => {
   const b = $('#dcb', host);
   if (tab === 'faltantes') return faltantesView(b);
   if (tab === 'pacote') return pacoteView(b);
-  const docs = S.documentos.filter(d => (!UI.empresa || d.empresaId === UI.empresa));
+  const docs = S.documentos.filter(d => empOk(d.empresaId));
   const tree = {}; docs.forEach(d => { const e = empNome(d.empresaId) || 'Sem empresa', c = ctNome(d.contratoId) || 'Geral da empresa'; (((tree[e] = tree[e] || {})[c] = tree[e][c] || {})[d.ano] = tree[e][c][d.ano] || {})[d.mes] = ((tree[e][c][d.ano] || {})[d.mes] || {}); const cat = d.categoria || 'Outros'; tree[e][c][d.ano][d.mes][cat] = (tree[e][c][d.ano][d.mes][cat] || 0) + 1; });
   const p = F.path;
   let rows = docs.filter(d => (!p[0] || (empNome(d.empresaId) || 'Sem empresa') === p[0]) && (!p[1] || (ctNome(d.contratoId) || 'Geral da empresa') === p[1]) && (!p[2] || d.ano === p[2]) && (!p[3] || d.mes === p[3]) && (!p[4] || (d.categoria || 'Outros') === p[4]));
@@ -189,7 +189,7 @@ function versoesDlg(id) {
   $$('[data-vf]', m.el).forEach(b => b.onclick = async () => { const f = await getFile(b.dataset.vf); if (f) download(f.blob, f.nome); });
 }
 function uploadDocsDlg(path = []) {
-  const eDef = path[0] ? (S.empresas.find(e => (e.nomeFantasia || e.razaoSocial) === path[0]) || {}).id : UI.empresa;
+  const eDef = path[0] ? (S.empresas.find(e => (e.nomeFantasia || e.razaoSocial) === path[0]) || {}).id : empDef();
   const cDef = path[1] ? (S.contratos.find(c => c.nome === path[1]) || {}).id : '';
   const fields = [{ k: 'empresaId', l: 'Empresa', t: 'empresa', def: eDef, w: 'w6' }, { k: 'contratoId', l: 'Cliente / contrato', t: 'contrato', def: cDef, blank: 'Geral da empresa', w: 'w6' }, { k: 'comp', l: 'Ano/mês de referência', t: 'month', req: true, def: path[2] && path[3] ? path[2] + '-' + path[3] : compReal(), w: 'w6' }, { k: 'categoria', l: 'Categoria', t: 'select', opts: Object.values(CATS).concat(['Contratos', 'Comprovantes de recebimento', 'Comprovantes de pagamento', 'Comprovantes de envio', 'Plano de Ação', 'Outros']), def: path[4] || 'Outros', w: 'w6' }];
   openForm({ title: 'Enviar arquivos', fields, ic: 'upload', extraBody: `<div class="f w12" style="margin-top:12px"><label>Arquivos (PDF, imagens, XML, Excel — múltiplos)</label><input type="file" id="upf" multiple accept=".pdf,.xml,image/*,.xlsx,.xls,.csv"></div>`,

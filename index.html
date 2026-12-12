@@ -174,6 +174,27 @@ tr.na td.act,tr.na td:first-child{opacity:1}
 .emp-logo{width:56px;height:56px;border-radius:12px;background:var(--card-2);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;font-weight:700;color:#fff}
 .emp-logo img{width:100%;height:100%;object-fit:contain;background:#fff}
 #mobtog{display:none}
+#login{position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;background:linear-gradient(135deg,#0f2140 0%,#13284b 55%,#0e7c4a 140%)}
+.lg-box{background:var(--card);color:var(--text);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.35);width:min(460px,100%);padding:26px 26px 18px}
+.lg-brand{display:flex;gap:12px;align-items:center;margin-bottom:18px}.lg-brand .logo{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,var(--verde-2),var(--verde));color:#fff;display:grid;place-items:center;font-weight:700}
+.lg-brand b{display:block;font-size:16px}.lg-brand small{color:var(--text-2);letter-spacing:.5px;font-size:11px}
+.lg-lbl{font-size:12px;font-weight:600;color:var(--text-2);margin:14px 0 6px}
+.lg-emp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lg-emp button,.lg-per button{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 8px;cursor:pointer;font-weight:600;color:var(--text);display:flex;flex-direction:column;align-items:center;gap:3px;min-height:44px}
+.lg-emp button small{font-weight:400;font-size:10.5px;color:var(--text-2);text-align:center}
+.lg-emp .dot{width:12px;height:12px;border-radius:50%;background:linear-gradient(90deg,#0e7c4a 50%,#13284b 50%)}
+.lg-emp .e-Gradual .dot{background:#0e7c4a}.lg-emp .e-Corin .dot{background:#13284b}
+[data-theme=dark] .lg-emp .e-Corin .dot{background:#5b7fc0}
+.lg-emp button.on{border-color:var(--verde-2);background:var(--verde-soft);box-shadow:0 0 0 2px rgba(18,164,99,.25)}
+.lg-emp button:disabled{opacity:.4;cursor:not-allowed}
+.lg-per{display:grid;grid-template-columns:1fr 1fr;gap:8px}.lg-per button{flex-direction:row;justify-content:center}
+.lg-per button.on{border-color:var(--navy-2);background:var(--navy-soft)}
+#login input{width:100%;padding:11px 12px;font-size:16px}
+.lg-go{width:100%;justify-content:center;padding:11px;margin-top:14px;font-size:14px}
+.lg-msg{color:var(--err);font-size:12.5px;min-height:18px;margin-top:6px}
+.lg-first{display:flex;gap:10px;background:var(--info-soft);border-radius:10px;padding:10px 12px;font-size:12.5px}
+.lg-forgot{background:none;border:0;color:var(--text-2);font-size:12px;cursor:pointer;margin-top:10px;text-decoration:underline;width:100%}
+.lg-note{font-size:11px;color:var(--text-2);text-align:center;margin:10px 0 0}
 @media (max-width:1100px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:820px){
   #side{transform:translateX(-100%);width:var(--side)!important;transition:transform .2s}
@@ -181,6 +202,8 @@ tr.na td.act,tr.na td:first-child{opacity:1}
   body.collapsed #side .brand div,body.collapsed #nav .grp,body.collapsed #nav a span,body.collapsed #nav a .n{display:initial}
   #main,body.collapsed #main{margin-left:0}
   #mobtog{display:inline-flex}
+  #userBox{display:none}
+  .lg-emp{grid-template-columns:1fr}
   #colltog{display:none}
   .g2,.g3,.g4{grid-template-columns:1fr}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -220,6 +243,8 @@ tr.na td.act,tr.na td:first-child{opacity:1}
         <select id="selComp" title="Competência" style="max-width:200px"></select>
         <button class="btn ic" id="bellBtn" title="Notificações" style="position:relative"><i data-lucide="bell"></i><b id="bellBadge" class="tag err" style="position:absolute;top:-6px;right:-6px;padding:0 5px;display:none"></b></button>
         <button class="btn ic" id="themeBtn" title="Modo claro/escuro"></button>
+        <span id="userBox"></span>
+        <button class="btn sm" id="logoutBtn" title="Sair"><i data-lucide="log-out"></i> Sair</button>
       </div>
     </header>
     <section id="view"><div class="empty">Carregando…</div></section>
@@ -339,12 +364,13 @@ async function loadAll() {
   for (const k in d) if (c[k] === undefined) c[k] = d[k];
   if (!S.empresas.length) {
     const seeds = [
-      { nomeFantasia: 'Gradual', razaoSocial: 'Gradual Terceirização', cor: '#0e7c4a', status: 'Ativo', segmento: 'Terceirização' },
-      { nomeFantasia: 'Corin Vigilância', razaoSocial: 'Corin Vigilância Patrimonial', cor: '#13284b', status: 'Ativo', segmento: 'Vigilância patrimonial' },
-      { nomeFantasia: 'Corin Apoio', razaoSocial: 'Corin Apoio e Serviços', cor: '#1d3a6b', status: 'Pendente de confirmação cadastral', segmento: 'Apoio e serviços', obs: 'Cadastro sujeito a confirmação.' }
+      { nomeFantasia: 'Gradual', razaoSocial: 'Gradual Terceirização', grupo: 'Gradual', cor: '#0e7c4a', status: 'Ativo', segmento: 'Terceirização' },
+      { nomeFantasia: 'Corin Vigilância', razaoSocial: 'Corin Vigilância Patrimonial', grupo: 'Corin', cor: '#13284b', status: 'Ativo', segmento: 'Vigilância patrimonial' },
+      { nomeFantasia: 'Corin Apoio', razaoSocial: 'Corin Apoio e Serviços', grupo: 'Corin', cor: '#1d3a6b', status: 'Pendente de confirmação cadastral', segmento: 'Apoio e serviços', obs: 'Cadastro sujeito a confirmação.' }
     ];
     for (const e of seeds) await save('empresas', Object.assign({ id: uid(), cnpj: '', endereco: '', responsavel: '', telefone: '', email: '', logo: '' }, e), { silent: true });
   }
+  for (const e of S.empresas) if (!e.grupo) { e.grupo = /corin/i.test((e.razaoSocial || '') + ' ' + (e.nomeFantasia || '')) ? 'Corin' : 'Gradual'; await DB.put('empresas', e); }
 }
 /* gravação com autosave, auditoria e atualização do estado */
 async function save(store, obj, opt = {}) {
@@ -377,7 +403,7 @@ async function removeRec(store, id, desc) {
   markSaved();
 }
 async function audit(acao, store, recId, desc) {
-  const l = { id: uid(), ts: Date.now(), acao, store, recId, desc: String(desc || '').slice(0, 300) };
+  const l = { id: uid(), ts: Date.now(), acao, store, recId, desc: String(desc || '').slice(0, 300), quem: typeof SESS !== 'undefined' && SESS.perfil ? PERFIS[SESS.perfil] + ' · ' + ESCOPOS[SESS.escopo] : '' };
   S.log.push(l); await DB.put('log', l);
   if (S.log.length > 6000) { const old = S.log.sort((a, b) => a.ts - b.ts).splice(0, S.log.length - 5000); for (const o of old) await DB.del('log', o.id); }
 }
@@ -405,9 +431,12 @@ const PREF = {
   get(k, d) { try { const v = localStorage.getItem('gf360.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('gf360.' + k, JSON.stringify(v)); } catch (e) { } }
 };
-const UI = { empresa: PREF.get('empresa', ''), comp: PREF.get('comp', curComp()), route: 'dashboard', page: {}, sort: {}, q: {}, f: {}, charts: [] };
+const UI = { empresa: PREF.get('empresa', ''), comp: PREF.get('comp', curComp()), route: 'dashboard', allowed: null, page: {}, sort: {}, q: {}, f: {}, charts: [] };
 /* filtros globais */
-const matchEmp = r => !UI.empresa || recEmp(r) === UI.empresa;
+const empOk = eid => UI.empresa ? eid === UI.empresa : (!UI.allowed || UI.allowed.includes(eid));
+const matchEmp = r => empOk(recEmp(r));
+const empDef = () => UI.empresa || (UI.allowed && UI.allowed.length === 1 ? UI.allowed[0] : '');
+const visEmpresas = () => S.empresas.filter(e => !UI.allowed || UI.allowed.includes(e.id));
 const matchComp = r => !UI.comp || UI.comp === '*' || r.comp === UI.comp;
 function refreshIcons(root) { if (window.lucide) try { lucide.createIcons({ attrs: { class: 'lucide' }, nameAttr: 'data-lucide' }); } catch (e) { } }
 
@@ -442,8 +471,8 @@ function promptDlg(msg, { title = 'Informe', req = true, def = '', multiline = t
 }
 /* ---------- Formulários ---------- */
 const optList = (opts, cur) => (typeof opts === 'function' ? opts() : opts).map(o => { const v = typeof o === 'object' ? o.v : o, l = typeof o === 'object' ? o.l : o; return `<option value="${esc(v)}" ${String(cur ?? '') === String(v) ? 'selected' : ''}>${esc(l)}</option>`; }).join('');
-const empOpts = (blank = '— Não atribuída —') => [{ v: '', l: blank }].concat(S.empresas.map(e => ({ v: e.id, l: e.nomeFantasia || e.razaoSocial })));
-const ctOpts = (blank = '— Selecione —', all = false) => [{ v: '', l: blank }].concat(S.contratos.filter(c => all || !c.arquivado).filter(c => !UI.empresa || c.empresaId === UI.empresa || all).sort((a, b) => a.nome.localeCompare(b.nome)).map(c => ({ v: c.id, l: c.nome + (c.codigo ? ' (' + c.codigo + ')' : '') })));
+const empOpts = (blank = '— Não atribuída —') => (UI.allowed ? [] : [{ v: '', l: blank }]).concat(visEmpresas().map(e => ({ v: e.id, l: e.nomeFantasia || e.razaoSocial })));
+const ctOpts = (blank = '— Selecione —', all = false) => [{ v: '', l: blank }].concat(S.contratos.filter(c => all || !c.arquivado).filter(c => (all && !UI.allowed) || empOk(c.empresaId)).sort((a, b) => a.nome.localeCompare(b.nome)).map(c => ({ v: c.id, l: c.nome + (c.codigo ? ' (' + c.codigo + ')' : '') })));
 function fieldHTML(f, v) {
   if (f.t === 'sec') return `<div class="sec">${esc(f.l)}</div>`;
   const id = 'f_' + f.k, rq = f.req ? ' <span class="rq">*</span>' : '';
@@ -540,7 +569,7 @@ function renderTable(host, cfgT) {
 function headerInfo(extra = {}) {
   const e = UI.empresa ? emp(UI.empresa) : null;
   return {
-    empresa: e ? (e.razaoSocial || e.nomeFantasia) : 'Grupo Gradual & Corin — Visão consolidada',
+    empresa: e ? (e.razaoSocial || e.nomeFantasia) : (typeof SESS !== 'undefined' && SESS.escopo === 'Corin' ? 'Corin — visão consolidada' : typeof SESS !== 'undefined' && SESS.escopo === 'Gradual' ? 'Gradual — visão consolidada' : 'Grupo Gradual & Corin — Visão consolidada'),
     cnpj: e && e.cnpj ? e.cnpj : '', logo: e && e.logo ? e.logo : '',
     periodo: extra.periodo || (UI.comp && UI.comp !== '*' ? fmtCompL(UI.comp) : 'Todas as competências'),
     emissao: new Date().toLocaleString('pt-BR'), filtros: extra.filtros || ''
@@ -604,6 +633,124 @@ function chart(canvasId, config) {
 const PAL = ['#0e7c4a', '#1d3a6b', '#2563eb', '#d4a106', '#dc2626', '#12a463', '#7c3aed', '#0891b2', '#ea580c', '#64748b', '#db2777', '#65a30d'];
 const moneyTicks = { callback: v => 'R$ ' + (Math.abs(v) >= 1000 ? fmtNum(v / 1000, 0) + 'k' : fmtNum(v, 0)) };
 const noData = msg => `<div class="empty small">${icon('bar-chart-3')}${msg || 'Sem dados cadastrados para o período/filtro.'}</div>`;
+
+/* ===================== ACESSO: login por empresa e perfil ===================== */
+/* Controle de acesso local (navegador). Protege o uso compartilhado do computador;
+   não substitui a autenticação em servidor prevista para a versão corporativa. */
+function sha256(str) {
+  const s = unescape(encodeURIComponent(str)); const K = sha256.K || (sha256.K = (() => { const k = [], isP = n => { for (let i = 2; i * i <= n; i++) if (n % i === 0) return false; return true; }; for (let n = 2, c = 0; c < 64; n++) if (isP(n)) { k.push((Math.pow(n, 1 / 3) % 1) * 4294967296 | 0); c++; } return k; })());
+  let H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const l = s.length, words = []; for (let i = 0; i < l; i++) words[i >> 2] |= s.charCodeAt(i) << (24 - (i % 4) * 8);
+  words[l >> 2] |= 0x80 << (24 - (l % 4) * 8); const nb = ((l + 8) >> 6) + 1; words[nb * 16 - 1] = l * 8;
+  const r = (x, n) => (x >>> n) | (x << (32 - n)), W = new Array(64);
+  for (let b = 0; b < nb; b++) {
+    let [a, bb, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) W[i] = words[b * 16 + i] | 0;
+      else { const w15 = W[i - 15], w2 = W[i - 2]; W[i] = (W[i - 16] + (r(w15, 7) ^ r(w15, 18) ^ (w15 >>> 3)) + W[i - 7] + (r(w2, 17) ^ r(w2, 19) ^ (w2 >>> 10))) | 0; }
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0;
+    }
+    H = [H[0] + a, H[1] + bb, H[2] + c, H[3] + d, H[4] + e, H[5] + f, H[6] + g, H[7] + h].map(x => x | 0);
+  }
+  return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+function hashSenha(senha, salt) { let h = salt + '|' + senha; for (let i = 0; i < 12000; i++) h = sha256(h + salt); return h; }
+const PERFIS = { gerencia: 'Gerência', administrativo: 'Administrativo' };
+const ESCOPOS = { Gradual: 'Gradual', Corin: 'Corin', Ambas: 'Gradual e Corin' };
+const MOD_ADMIN_PADRAO = ['dashboard', 'contratos', 'receber', 'pagar', 'fluxo', 'faturamento', 'notas', 'prestacao', 'beneficios', 'folha', 'fgts', 'dctf', 'certidoes', 'rescisoes', 'documentos', 'calendario', 'relatorios', 'planos', 'notificacoes'];
+const SESS = { perfil: null, escopo: null, ts: 0 };
+const acesso = () => { const c = cfg(); c.acesso = c.acesso || {}; const a = c.acesso; if (!a.adminEscopos) a.adminEscopos = ['Gradual', 'Corin', 'Ambas']; if (!a.adminModulos) a.adminModulos = MOD_ADMIN_PADRAO.slice(); if (a.adminExcluir === undefined) a.adminExcluir = false; if (!a.inatividade) a.inatividade = 30; return a; };
+const isGer = () => SESS.perfil === 'gerencia';
+function can(modulo) { if (!SESS.perfil) return false; if (isGer()) return true; if (modulo === 'excluir') return !!acesso().adminExcluir; if (modulo === 'importacao') return (acesso().adminModulos || []).includes('configuracoes'); return (acesso().adminModulos || []).includes(modulo); }
+const grupoEmp = e => e.grupo || (/corin/i.test((e.razaoSocial || '') + ' ' + (e.nomeFantasia || '')) ? 'Corin' : 'Gradual');
+function aplicarEscopo() {
+  if (!SESS.escopo || SESS.escopo === 'Ambas') { UI.allowed = null; }
+  else UI.allowed = S.empresas.filter(e => grupoEmp(e) === SESS.escopo).map(e => e.id);
+  if (UI.allowed && UI.allowed.length === 1) UI.empresa = UI.allowed[0];
+  else if (UI.empresa && UI.allowed && !UI.allowed.includes(UI.empresa)) UI.empresa = '';
+}
+const sessSave = () => { try { sessionStorage.setItem('gf360.sess', JSON.stringify(SESS)); } catch (e) { } };
+const sessLoad = () => { try { const s = JSON.parse(sessionStorage.getItem('gf360.sess') || 'null'); if (s && s.perfil && Date.now() - s.ts < acesso().inatividade * 60000) Object.assign(SESS, s); } catch (e) { } };
+function toque() { if (SESS.perfil) { SESS.ts = Date.now(); sessSave(); } }
+let _tentativas = 0, _bloqueio = 0;
+function telaLogin(onOk) {
+  const a = acesso(); const primeiro = !(a.gerencia && a.gerencia.hash);
+  let sel = 'Ambas', per = 'gerencia';
+  const ov = document.createElement('div'); ov.id = 'login';
+  const draw = () => {
+    const escOk = k => per === 'gerencia' || (a.adminEscopos || []).includes(k);
+    if (!escOk(sel)) sel = Object.keys(ESCOPOS).find(escOk) || sel;
+    ov.innerHTML = `<div class="lg-box"><div class="lg-brand"><div class="logo">360°</div><div><b>GESTÃO FINANCEIRA 360°</b><small>GRADUAL &amp; CORIN</small></div></div>
+    ${primeiro ? `<div class="lg-first">${icon('key-round')} <div><b>Primeiro acesso</b><br><span class="small">Defina a senha da <b>Gerência</b>. Depois, em Configurações › Acesso e senhas, a Gerência cadastra a senha do Administrativo.</span></div></div>` : ''}
+    <div class="lg-lbl">Empresa</div><div class="lg-emp">${Object.entries(ESCOPOS).map(([k, l]) => `<button type="button" data-esc="${k}" class="${sel === k ? 'on' : ''} e-${k}" ${escOk(k) ? '' : 'disabled title="Sem permissão para o Administrativo"'}><span class="dot"></span>${esc(l)}<small>${k === 'Gradual' ? 'Terceirização' : k === 'Corin' ? 'Vigilância e Apoio' : 'Visão consolidada'}</small></button>`).join('')}</div>
+    ${primeiro ? '' : `<div class="lg-lbl">Perfil</div><div class="lg-per">${Object.entries(PERFIS).map(([k, l]) => `<button type="button" data-per="${k}" class="${per === k ? 'on' : ''}">${icon(k === 'gerencia' ? 'shield-check' : 'user')} ${l}</button>`).join('')}</div>`}
+    <form id="lgf" autocomplete="off"><div class="lg-lbl">${primeiro ? 'Nova senha da Gerência' : 'Senha'}</div><input type="password" id="lgp" autocomplete="${primeiro ? 'new-password' : 'current-password'}" placeholder="${primeiro ? 'Mínimo de 6 caracteres' : 'Digite a senha'}" required>
+    ${primeiro ? '<div class="lg-lbl">Confirmar senha</div><input type="password" id="lgp2" autocomplete="new-password" required>' : ''}
+    <div id="lgmsg" class="lg-msg"></div><button class="btn p lg-go" type="submit">${icon('log-in')} ${primeiro ? 'Definir senha e entrar' : 'Entrar'}</button></form>
+    ${primeiro ? '' : `<button type="button" class="lg-forgot" id="lgfg">Esqueci a senha da Gerência</button>`}
+    <p class="lg-note">Acesso controlado neste navegador. Os dados ficam salvos somente neste computador.</p></div>`;
+    refreshIcons(ov);
+    $$('[data-esc]', ov).forEach(b => b.onclick = () => { sel = b.dataset.esc; draw(); });
+    $$('[data-per]', ov).forEach(b => b.onclick = () => { per = b.dataset.per; draw(); });
+    const fg = $('#lgfg', ov); if (fg) fg.onclick = esqueci;
+    $('#lgf', ov).onsubmit = async ev => {
+      ev.preventDefault(); const msg = $('#lgmsg', ov); const p = $('#lgp', ov).value;
+      if (Date.now() < _bloqueio) { msg.textContent = `Muitas tentativas. Aguarde ${Math.ceil((_bloqueio - Date.now()) / 1000)} s.`; return; }
+      if (primeiro) {
+        if (p.length < 6) { msg.textContent = 'A senha deve ter pelo menos 6 caracteres.'; return; }
+        if (p !== $('#lgp2', ov).value) { msg.textContent = 'As senhas não conferem.'; return; }
+        const salt = uid() + uid(); a.gerencia = { salt, hash: hashSenha(p, salt), definidaEm: Date.now() }; await save('config', cfg(), { nolog: true, silent: true });
+        entrar('gerencia', sel, 'Senha da Gerência definida (primeiro acesso)'); return;
+      }
+      const reg = a[per];
+      if (!reg || !reg.hash) { msg.textContent = per === 'administrativo' ? 'A senha do Administrativo ainda não foi cadastrada pela Gerência.' : 'Senha não definida.'; return; }
+      msg.textContent = 'Verificando…'; await new Promise(r => setTimeout(r, 30));
+      if (hashSenha(p, reg.salt) !== reg.hash) { _tentativas++; if (_tentativas >= 5) { _bloqueio = Date.now() + 30000; _tentativas = 0; } msg.textContent = 'Senha incorreta.'; $('#lgp', ov).select(); return; }
+      _tentativas = 0; entrar(per, sel, 'Login');
+    };
+    setTimeout(() => { const i = $('#lgp', ov); i && i.focus(); }, 30);
+  };
+  const entrar = async (perfil, escopo, desc) => { Object.assign(SESS, { perfil, escopo, ts: Date.now() }); sessSave(); await audit('Acesso', 'login', '', `${desc}: ${PERFIS[perfil]} · ${ESCOPOS[escopo]}`); ov.remove(); onOk(); };
+  const esqueci = async () => {
+    const m = modal({ title: 'Esqueci a senha da Gerência', size: 'sm', ic: 'key-round', body: `<p>Por segurança, a senha não pode ser recuperada. A única forma de voltar a acessar é <b>apagar os dados deste navegador</b> e começar de novo, ou restaurar depois um backup (que traz as senhas da época do backup).</p><p class="small">Digite <b>APAGAR</b> para apagar todos os dados locais:</p><input id="fgx" style="width:100%">`, foot: `<button class="btn" data-x>Cancelar</button><button class="btn d" id="fgok">Apagar dados</button>` });
+    m.el.style.zIndex = 600;
+    $('#fgok', m.el).onclick = async () => { if ($('#fgx', m.el).value !== 'APAGAR') return toast('Digite APAGAR para confirmar.', 'warn'); for (const s of STORES.concat(['files'])) await DB.clear(s); await loadAll(); m.close(); ov.remove(); telaLogin(onOk); };
+  };
+  draw(); document.body.appendChild(ov);
+}
+function sair(motivo) {
+  audit('Acesso', 'login', '', 'Saída' + (motivo ? ' (' + motivo + ')' : '') + ': ' + (PERFIS[SESS.perfil] || ''));
+  Object.assign(SESS, { perfil: null, escopo: null, ts: 0 }); try { sessionStorage.removeItem('gf360.sess'); } catch (e) { }
+  $$('.ov').forEach(o => o.remove());
+  telaLogin(iniciarSessao);
+  if (motivo) toast('Sessão encerrada: ' + motivo + '.', 'warn', 5000);
+}
+function iniciarSessao() {
+  aplicarEscopo(); renderShell();
+  const h = (location.hash.replace(/^#\/?/, '') || PREF.get('route', 'dashboard'));
+  route(can(h.split('?')[0]) ? h : 'dashboard');
+  const crit = notificacoes().filter(n => !n.lida && n.nivel === 'err').length; if (crit) setTimeout(() => toast(`${crit} alerta(s) crítico(s) na Central de Notificações.`, 'err', 6000), 600);
+}
+function acessoView(b) {
+  if (!isGer()) { b.innerHTML = '<div class="empty card">Somente a Gerência pode alterar acessos e senhas.</div>'; return; }
+  const a = acesso(); const NAVM = NAV.filter(n => n.length > 1);
+  b.innerHTML = `<div class="grid g2"><div class="card"><h3>${icon('key-round')} Senhas</h3>
+  <div class="fg"><div class="sec">Gerência</div><div class="f w12"><label>Senha atual da Gerência</label><input type="password" id="sg0" autocomplete="current-password"></div><div class="f w6"><label>Nova senha</label><input type="password" id="sg1" autocomplete="new-password"></div><div class="f w6"><label>Confirmar</label><input type="password" id="sg2" autocomplete="new-password"></div><div class="f w12"><button class="btn p" id="sgok">${icon('save')} Alterar senha da Gerência</button></div>
+  <div class="sec">Administrativo</div><div class="f w12"><span class="hint">${a.administrativo && a.administrativo.hash ? 'Senha cadastrada em ' + fmtDT(a.administrativo.definidaEm) + '.' : 'Senha ainda não cadastrada — o Administrativo não consegue entrar.'}</span></div><div class="f w6"><label>Nova senha do Administrativo</label><input type="password" id="sa1" autocomplete="new-password"></div><div class="f w6"><label>Confirmar</label><input type="password" id="sa2" autocomplete="new-password"></div><div class="f w12"><div class="row"><button class="btn p" id="saok">${icon('save')} Cadastrar senha do Administrativo</button>${a.administrativo && a.administrativo.hash ? `<button class="btn d" id="sadel">${icon('ban')} Bloquear acesso do Administrativo</button>` : ''}</div></div></div></div>
+  <div class="card"><h3>${icon('shield')} Permissões do Administrativo</h3><div class="lg-lbl" style="margin-top:0">Empresas que o Administrativo pode acessar</div>${Object.entries(ESCOPOS).map(([k, l]) => `<label class="row"><input type="checkbox" data-pe="${k}" ${a.adminEscopos.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}
+  <div class="lg-lbl">Módulos liberados</div><div class="grid g2" style="gap:2px 12px">${NAVM.map(n => `<label class="row small"><input type="checkbox" data-pm="${n[0]}" ${a.adminModulos.includes(n[0]) ? 'checked' : ''}> ${n[1]}</label>`).join('')}</div>
+  <label class="row" style="margin-top:10px"><input type="checkbox" id="pexc" ${a.adminExcluir ? 'checked' : ''}> Pode excluir registros</label>
+  <div class="fg" style="margin-top:10px"><div class="f w6"><label>Encerrar sessão após inatividade (min)</label><input type="number" id="pina" min="5" value="${a.inatividade}"></div></div>
+  <button class="btn p" id="pok" style="margin-top:10px">${icon('save')} Salvar permissões</button>
+  <p class="small muted">A Gerência tem acesso a todos os módulos e empresas. Configurações › Acesso e senhas é sempre exclusivo da Gerência.</p></div></div>`;
+  refreshIcons(b);
+  $('#sgok', b).onclick = async () => { const p0 = $('#sg0', b).value, p1 = $('#sg1', b).value; if (hashSenha(p0, a.gerencia.salt) !== a.gerencia.hash) return toast('Senha atual incorreta.', 'err'); if (p1.length < 6) return toast('Nova senha com no mínimo 6 caracteres.', 'warn'); if (p1 !== $('#sg2', b).value) return toast('As senhas não conferem.', 'warn'); const salt = uid() + uid(); a.gerencia = { salt, hash: hashSenha(p1, salt), definidaEm: Date.now() }; await save('config', cfg(), { desc: 'Senha da Gerência alterada' }); toast('Senha da Gerência alterada.', 'ok'); render(); };
+  $('#saok', b).onclick = async () => { const p1 = $('#sa1', b).value; if (p1.length < 6) return toast('Senha com no mínimo 6 caracteres.', 'warn'); if (p1 !== $('#sa2', b).value) return toast('As senhas não conferem.', 'warn'); const salt = uid() + uid(); a.administrativo = { salt, hash: hashSenha(p1, salt), definidaEm: Date.now() }; await save('config', cfg(), { desc: 'Senha do Administrativo cadastrada' }); toast('Senha do Administrativo cadastrada.', 'ok'); render(); };
+  const sd = $('#sadel', b); if (sd) sd.onclick = async () => { if (!await confirmDlg('Bloquear o acesso do Administrativo? Ele só voltará a entrar quando a Gerência cadastrar uma nova senha.', { danger: true, ok: 'Bloquear' })) return; a.administrativo = null; await save('config', cfg(), { desc: 'Acesso do Administrativo bloqueado' }); render(); };
+  $('#pok', b).onclick = async () => { a.adminEscopos = $$('[data-pe]:checked', b).map(x => x.dataset.pe); if (!a.adminEscopos.length) return toast('Marque ao menos uma empresa.', 'warn'); a.adminModulos = $$('[data-pm]:checked', b).map(x => x.dataset.pm); a.adminExcluir = $('#pexc', b).checked; a.inatividade = Math.max(5, +$('#pina', b).value || 30); await save('config', cfg(), { desc: 'Permissões do Administrativo atualizadas' }); toast('Permissões salvas.', 'ok'); };
+}
 
 /* ===================== REGRAS DE CÁLCULO ===================== */
 const CALC = {
@@ -710,12 +857,12 @@ function dre({ comps, empresaId = UI.empresa, contratoId = '', agrupar = 'contra
   const grp = {}; const key = (cid, eid) => agrupar === 'empresa' ? (eid || '—') : agrupar === 'total' ? 'TOTAL' : (cid || '—');
   const G = k => grp[k] = grp[k] || { bruta: 0, deducoes: 0, salarios: 0, encargos: 0, beneficios: 0, materiais: 0, operacionais: 0, administrativas: 0 };
   S.receber.filter(r => inC(r.comp) && r.status !== 'Cancelado').forEach(r => {
-    const eid = recEmp(r); if (empresaId && eid !== empresaId) return; if (contratoId && r.contratoId !== contratoId) return;
+    const eid = recEmp(r); if (empresaId ? eid !== empresaId : !empOk(eid)) return; if (contratoId && r.contratoId !== contratoId) return;
     const g = G(key(r.contratoId, eid)); g.bruta += num(r.valorBruto); g.deducoes += num(r.retencoes) + num(r.descontos);
   });
   S.pagar.filter(p => inC(p.comp) && p.status !== 'Cancelado').forEach(p => {
     despesaPorContrato(p).forEach(d => {
-      const eid = p.empresaId || (ct(d.contratoId) || {}).empresaId || ''; if (empresaId && eid !== empresaId) return; if (contratoId && d.contratoId !== contratoId) return;
+      const eid = p.empresaId || (ct(d.contratoId) || {}).empresaId || ''; if (empresaId ? eid !== empresaId : !empOk(eid)) return; if (contratoId && d.contratoId !== contratoId) return;
       const linha = DRE_MAP[p.categoria] || 'operacionais';
       const g = G(key(d.contratoId, eid)); if (linha === 'tributos') g.deducoes += d.valor; else g[linha] += d.valor;
     });
@@ -727,18 +874,18 @@ function dre({ comps, empresaId = UI.empresa, contratoId = '', agrupar = 'contra
 function movimentos({ empresaId = UI.empresa } = {}) {
   const mv = []; // {data, tipo:'E'|'S', prev:boolean, valor, desc, contaId, ref, conc}
   S.receber.forEach(r => {
-    const eid = recEmp(r); if (empresaId && eid !== empresaId) return; if (r.status === 'Cancelado') return;
+    const eid = recEmp(r); if (empresaId ? eid !== empresaId : !empOk(eid)) return; if (r.status === 'Cancelado') return;
     (r.pagamentos || []).forEach((p, i) => mv.push({ data: p.data, tipo: 'E', prev: false, valor: num(p.valor), desc: 'Recebimento · ' + ctNome(r.contratoId) + (r.nf ? ' · NF ' + r.nf : ''), contaId: p.contaId || '', ref: { store: 'receber', id: r.id, i }, conc: !!p.conc, empresaId: eid }));
     const c = CALC.rec(r); if (c.saldo > 0.009) mv.push({ data: r.vencimento || r.emissao || '', tipo: 'E', prev: true, valor: c.saldo, desc: 'A receber · ' + ctNome(r.contratoId), contaId: '', ref: { store: 'receber', id: r.id }, empresaId: eid });
   });
   S.pagar.forEach(p => {
-    const eid = recEmp(p); if (empresaId && eid !== empresaId) return; if (p.status === 'Cancelado') return;
+    const eid = recEmp(p); if (empresaId ? eid !== empresaId : !empOk(eid)) return; if (p.status === 'Cancelado') return;
     (p.pagamentos || []).forEach((x, i) => mv.push({ data: x.data, tipo: 'S', prev: false, valor: num(x.valor), desc: 'Pagamento · ' + (p.fornecedor || p.categoria || '') + (p.descricao ? ' · ' + p.descricao : ''), contaId: x.contaId || '', ref: { store: 'pagar', id: p.id, i }, conc: !!x.conc, empresaId: eid }));
     const c = CALC.pag(p); if (c.saldo > 0.009) mv.push({ data: p.vencimento || '', tipo: 'S', prev: true, valor: c.saldo, desc: 'A pagar · ' + (p.fornecedor || p.categoria || ''), contaId: '', ref: { store: 'pagar', id: p.id }, empresaId: eid });
   });
   return mv.filter(m => m.data);
 }
-function saldoInicialContas(empresaId = UI.empresa) { return sum(S.contas.filter(c => !empresaId || c.empresaId === empresaId), 'saldoInicial'); }
+function saldoInicialContas(empresaId = UI.empresa) { return sum(S.contas.filter(c => empresaId ? c.empresaId === empresaId : empOk(c.empresaId)), 'saldoInicial'); }
 function saldoConta(conta, ate = '9999-12-31') {
   let s = num(conta.saldoInicial);
   movimentos({ empresaId: '' }).filter(m => !m.prev && m.contaId === conta.id && m.data <= ate && (!conta.dataSaldo || m.data >= conta.dataSaldo)).forEach(m => s += m.tipo === 'E' ? m.valor : -m.valor);
@@ -748,7 +895,7 @@ function saldoConta(conta, ate = '9999-12-31') {
 /* ---------- Eventos do calendário ---------- */
 const EV_CAT = { fatura: ['Vencimento de faturas', '#2563eb'], pagar: ['Contas a pagar', '#dc2626'], prest: ['Prestação de contas', '#0e7c4a'], fiscal: ['Obrigações fiscais', '#7c3aed'], benef: ['Benefícios', '#d4a106'], salario: ['Salários', '#ea580c'], cert: ['Certidões', '#0891b2'], renov: ['Renovação contratual', '#13284b'], reaj: ['Reajuste contratual', '#db2777'], plano: ['Plano de ação', '#64748b'] };
 function eventos() {
-  const ev = []; const add = (data, cat, txt, go, eid) => { if (data && (!UI.empresa || !eid || eid === UI.empresa)) ev.push({ data: String(data).slice(0, 10), cat, txt, go }); };
+  const ev = []; const add = (data, cat, txt, go, eid) => { if (data && (!eid ? (!UI.allowed && !UI.empresa) : empOk(eid))) ev.push({ data: String(data).slice(0, 10), cat, txt, go }); };
   S.receber.forEach(r => { const c = CALC.rec(r); if (c.st !== 'Cancelado') add(r.vencimento, 'fatura', `${c.st === 'Recebido' ? '✓ ' : ''}Fatura ${ctNome(r.contratoId)} ${fmtBRL(c.liquido)}`, `receber?id=${r.id}`, recEmp(r)); });
   S.pagar.forEach(p => { const c = CALC.pag(p); if (c.st !== 'Cancelado') add(p.vencimento, ['FGTS', 'INSS', 'Tributos'].includes(p.categoria) ? 'fiscal' : p.categoria === 'Salários' ? 'salario' : 'pagar', `${c.st === 'Pago' ? '✓ ' : ''}${p.categoria}: ${p.fornecedor || p.descricao || ''} ${fmtBRL(c.valor)}`, `pagar?id=${p.id}`, recEmp(p)); });
   S.prestacoes.forEach(p => { const c = CALC.prest(p); if (c.limite) add(c.limite, 'prest', `${c.enviado ? '✓ ' : ''}Prest. contas ${ctNome(p.contratoId)} (${fmtComp(p.comp)})`, `prestacao?ct=${p.contratoId}&comp=${p.comp}`, recEmp(p)); });
@@ -765,20 +912,20 @@ function eventos() {
 function notificacoes() {
   const C = cfg(), out = [], t = today();
   const push = (id, nivel, tipo, txt, go, data) => out.push({ id, nivel, tipo, txt, go, data, lida: !!(C.lidas || {})[id] });
-  S.prestacoes.forEach(p => { if (UI.empresa && recEmp(p) !== UI.empresa) return; const c = CALC.prest(p); if (!c.limite || c.enviado || !c.apl) return;
+  S.prestacoes.forEach(p => { if (!empOk(recEmp(p))) return; const c = CALC.prest(p); if (!c.limite || c.enviado || !c.apl) return;
     if (c.dl < 0) push('pa-' + p.id, 'err', 'Prestação de contas atrasada', `${ctNome(p.contratoId)} · ${fmtComp(p.comp)} · prazo ${fmtDate(c.limite)} (${-c.dl} dia(s) de atraso)`, `prestacao?ct=${p.contratoId}&comp=${p.comp}`, c.limite);
     else if (c.dl <= C.alertaPrest) push('pp-' + p.id + c.limite, 'warn', 'Prestação de contas próxima do vencimento', `${ctNome(p.contratoId)} · ${fmtComp(p.comp)} · prazo ${fmtDate(c.limite)} · ${fmtPct(c.pct)} concluído`, `prestacao?ct=${p.contratoId}&comp=${p.comp}`, c.limite);
     if (c.pend && c.dl <= C.alertaPrest) push('df-' + p.id + c.limite, 'warn', 'Documento faltante', `${ctNome(p.contratoId)} · ${fmtComp(p.comp)}: ${c.pend} documento(s) aplicável(is) não concluído(s)`, `prestacao?ct=${p.contratoId}&comp=${p.comp}`, c.limite);
   });
-  S.notas.forEach(n => { if (UI.empresa && recEmp(n) !== UI.empresa) return; if (n.status === 'Pendente') push('nf-' + n.id, 'warn', 'Nota fiscal pendente', `${ctNome(n.contratoId)} · ${fmtComp(n.comp)} · ${fmtBRL(n.valorBruto)}`, `notas?id=${n.id}`, n.vencimento || ''); });
-  S.contratos.filter(c => !c.arquivado && (c.status || 'Ativo') === 'Ativo' && has(c.valorMensal) && (!UI.empresa || c.empresaId === UI.empresa)).forEach(c => { const cp = UI.comp && /^\d{4}-\d{2}$/.test(UI.comp) ? UI.comp : null; if (cp && !S.notas.some(n => n.contratoId === c.id && n.comp === cp && n.status !== 'Cancelada') && c.diaFaturamento && today() >= cp + '-' + pad(Math.min(28, c.diaFaturamento))) push('nfp-' + c.id + cp, 'warn', 'Nota fiscal pendente', `${c.nome}: competência ${fmtComp(cp)} sem nota fiscal registrada (faturamento dia ${c.diaFaturamento})`, `faturamento`, cp); });
-  S.receber.forEach(r => { if (UI.empresa && recEmp(r) !== UI.empresa) return; const c = CALC.rec(r); if (c.st === 'Em atraso') push('fa-' + r.id, 'err', 'Fatura em atraso', `${ctNome(r.contratoId)} · venc. ${fmtDate(r.vencimento)} · saldo ${fmtBRL(c.saldo)} (${c.atraso} dia(s))`, `receber?id=${r.id}`, r.vencimento); });
-  S.pagar.forEach(p => { if (UI.empresa && recEmp(p) !== UI.empresa) return; const c = CALC.pag(p); if (c.st === 'A vencer' || c.st === 'Parcial') { const d = daysBetween(t, p.vencimento); if (d >= 0 && d <= C.alertaConta) push('cp-' + p.id + p.vencimento, 'warn', 'Conta próxima do vencimento', `${p.categoria} · ${p.fornecedor || ''} · ${fmtBRL(c.saldo)} vence ${fmtDate(p.vencimento)}`, `pagar?id=${p.id}`, p.vencimento); } if (c.st === 'Vencido') push('cv-' + p.id, 'err', 'Conta a pagar vencida', `${p.categoria} · ${p.fornecedor || ''} · ${fmtBRL(c.saldo)} venceu ${fmtDate(p.vencimento)}`, `pagar?id=${p.id}`, p.vencimento); });
-  S.beneficios.forEach(b => { if (UI.empresa && recEmp(b) !== UI.empresa) return; if (!['Concluído', 'Enviado', 'Não aplicável'].includes(b.status) && !b.dataPagamento) { const d = b.vencimento ? daysBetween(t, b.vencimento) : null; if (d === null || d <= C.alertaBenef) push('bn-' + b.id + (b.vencimento || ''), d !== null && d < 0 ? 'err' : 'warn', 'Benefício pendente', `${b.tipo} · ${ctNome(b.contratoId)} · ${fmtComp(b.comp)}${b.vencimento ? ' · venc. ' + fmtDate(b.vencimento) : ''}`, `beneficios?id=${b.id}`, b.vencimento || ''); } });
-  S.fgts.forEach(f => { if (UI.empresa && recEmp(f) !== UI.empresa) return; if (['Pendente', 'Atrasado'].includes(f.status) || (f.vencimento && f.vencimento < t && !f.dataPagamento && !['Concluído', 'Enviado', 'Não aplicável'].includes(f.status))) push('fg-' + f.id, f.status === 'Atrasado' || (f.vencimento && f.vencimento < t) ? 'err' : 'warn', 'FGTS pendente', `${ctNome(f.contratoId)} · ${f.ano ? MES3[f.mes - 1] + '/' + f.ano : MES3[f.mes - 1] + ' (ano não informado)'}`, `fgts`, f.vencimento || ''); });
-  S.certidoes.forEach(c => { if (UI.empresa && c.empresaId !== UI.empresa) return; const k = CALC.cert(c); if (k.dias === null) return; if (k.dias < 0) push('ce-' + c.id + c.validade, 'err', 'Certidão vencida', `${c.tipo} · ${empNome(c.empresaId)} · venceu em ${fmtDate(c.validade)}`, `certidoes?id=${c.id}`, c.validade); else { const lim = (C.alertasCert || []).filter(a => k.dias <= a).sort((a, b) => a - b)[0]; if (lim !== undefined) push('cw-' + c.id + c.validade + lim, k.dias <= 7 ? 'err' : 'warn', 'Certidão próxima do vencimento', `${c.tipo} · ${empNome(c.empresaId)} · vence em ${k.dias} dia(s) (${fmtDate(c.validade)}) · alerta de ${lim} dias`, `certidoes?id=${c.id}`, c.validade); } });
-  S.contratos.forEach(c => { if (c.arquivado || !c.dataFim || (UI.empresa && c.empresaId !== UI.empresa)) return; const d = daysBetween(t, c.dataFim); if (d >= 0 && d <= C.alertaContrato) push('ct-' + c.id + c.dataFim, 'warn', 'Contrato próximo do encerramento', `${c.nome} encerra em ${fmtDate(c.dataFim)} (${d} dia(s))`, `contratos?id=${c.id}`, c.dataFim); });
-  S.planos.forEach(p => { if (UI.empresa && recEmp(p) !== UI.empresa) return; if (p.status !== 'Concluído' && p.status !== 'Cancelado' && p.prazo && p.prazo < t) push('pl-' + p.id + p.prazo, 'err', 'Plano de ação atrasado', `${p.oque || p.problema} · resp. ${p.quem || '—'} · prazo ${fmtDate(p.prazo)}`, `planos?id=${p.id}`, p.prazo); });
+  S.notas.forEach(n => { if (!empOk(recEmp(n))) return; if (n.status === 'Pendente') push('nf-' + n.id, 'warn', 'Nota fiscal pendente', `${ctNome(n.contratoId)} · ${fmtComp(n.comp)} · ${fmtBRL(n.valorBruto)}`, `notas?id=${n.id}`, n.vencimento || ''); });
+  S.contratos.filter(c => !c.arquivado && (c.status || 'Ativo') === 'Ativo' && has(c.valorMensal) && empOk(c.empresaId)).forEach(c => { const cp = UI.comp && /^\d{4}-\d{2}$/.test(UI.comp) ? UI.comp : null; if (cp && !S.notas.some(n => n.contratoId === c.id && n.comp === cp && n.status !== 'Cancelada') && c.diaFaturamento && today() >= cp + '-' + pad(Math.min(28, c.diaFaturamento))) push('nfp-' + c.id + cp, 'warn', 'Nota fiscal pendente', `${c.nome}: competência ${fmtComp(cp)} sem nota fiscal registrada (faturamento dia ${c.diaFaturamento})`, `faturamento`, cp); });
+  S.receber.forEach(r => { if (!empOk(recEmp(r))) return; const c = CALC.rec(r); if (c.st === 'Em atraso') push('fa-' + r.id, 'err', 'Fatura em atraso', `${ctNome(r.contratoId)} · venc. ${fmtDate(r.vencimento)} · saldo ${fmtBRL(c.saldo)} (${c.atraso} dia(s))`, `receber?id=${r.id}`, r.vencimento); });
+  S.pagar.forEach(p => { if (!empOk(recEmp(p))) return; const c = CALC.pag(p); if (c.st === 'A vencer' || c.st === 'Parcial') { const d = daysBetween(t, p.vencimento); if (d >= 0 && d <= C.alertaConta) push('cp-' + p.id + p.vencimento, 'warn', 'Conta próxima do vencimento', `${p.categoria} · ${p.fornecedor || ''} · ${fmtBRL(c.saldo)} vence ${fmtDate(p.vencimento)}`, `pagar?id=${p.id}`, p.vencimento); } if (c.st === 'Vencido') push('cv-' + p.id, 'err', 'Conta a pagar vencida', `${p.categoria} · ${p.fornecedor || ''} · ${fmtBRL(c.saldo)} venceu ${fmtDate(p.vencimento)}`, `pagar?id=${p.id}`, p.vencimento); });
+  S.beneficios.forEach(b => { if (!empOk(recEmp(b))) return; if (!['Concluído', 'Enviado', 'Não aplicável'].includes(b.status) && !b.dataPagamento) { const d = b.vencimento ? daysBetween(t, b.vencimento) : null; if (d === null || d <= C.alertaBenef) push('bn-' + b.id + (b.vencimento || ''), d !== null && d < 0 ? 'err' : 'warn', 'Benefício pendente', `${b.tipo} · ${ctNome(b.contratoId)} · ${fmtComp(b.comp)}${b.vencimento ? ' · venc. ' + fmtDate(b.vencimento) : ''}`, `beneficios?id=${b.id}`, b.vencimento || ''); } });
+  S.fgts.forEach(f => { if (!empOk(recEmp(f))) return; if (['Pendente', 'Atrasado'].includes(f.status) || (f.vencimento && f.vencimento < t && !f.dataPagamento && !['Concluído', 'Enviado', 'Não aplicável'].includes(f.status))) push('fg-' + f.id, f.status === 'Atrasado' || (f.vencimento && f.vencimento < t) ? 'err' : 'warn', 'FGTS pendente', `${ctNome(f.contratoId)} · ${f.ano ? MES3[f.mes - 1] + '/' + f.ano : MES3[f.mes - 1] + ' (ano não informado)'}`, `fgts`, f.vencimento || ''); });
+  S.certidoes.forEach(c => { if (!empOk(c.empresaId)) return; const k = CALC.cert(c); if (k.dias === null) return; if (k.dias < 0) push('ce-' + c.id + c.validade, 'err', 'Certidão vencida', `${c.tipo} · ${empNome(c.empresaId)} · venceu em ${fmtDate(c.validade)}`, `certidoes?id=${c.id}`, c.validade); else { const lim = (C.alertasCert || []).filter(a => k.dias <= a).sort((a, b) => a - b)[0]; if (lim !== undefined) push('cw-' + c.id + c.validade + lim, k.dias <= 7 ? 'err' : 'warn', 'Certidão próxima do vencimento', `${c.tipo} · ${empNome(c.empresaId)} · vence em ${k.dias} dia(s) (${fmtDate(c.validade)}) · alerta de ${lim} dias`, `certidoes?id=${c.id}`, c.validade); } });
+  S.contratos.forEach(c => { if (c.arquivado || !c.dataFim || (!empOk(c.empresaId))) return; const d = daysBetween(t, c.dataFim); if (d >= 0 && d <= C.alertaContrato) push('ct-' + c.id + c.dataFim, 'warn', 'Contrato próximo do encerramento', `${c.nome} encerra em ${fmtDate(c.dataFim)} (${d} dia(s))`, `contratos?id=${c.id}`, c.dataFim); });
+  S.planos.forEach(p => { if (!empOk(recEmp(p))) return; if (p.status !== 'Concluído' && p.status !== 'Cancelado' && p.prazo && p.prazo < t) push('pl-' + p.id + p.prazo, 'err', 'Plano de ação atrasado', `${p.oque || p.problema} · resp. ${p.quem || '—'} · prazo ${fmtDate(p.prazo)}`, `planos?id=${p.id}`, p.prazo); });
   return out.sort((a, b) => (a.lida - b.lida) || (a.nivel === b.nivel ? 0 : a.nivel === 'err' ? -1 : 1) || String(a.data).localeCompare(String(b.data)));
 }
 
@@ -1018,7 +1165,7 @@ const CAT_PAGAR = ['Salários', 'Vale-alimentação', 'Vale-transporte', 'Cesta 
 const TIPOS_BENEF = ['VA', 'Cesta básica', 'VT', 'Ticket', 'VEM'];
 const TIPOS_CERT = ['FGTS (CRF)', 'Federal (CND)', 'Trabalhista (CNDT)', 'Municipal', 'Estadual', 'Outra'];
 const DOC_ST = ['Pendente', 'Concluído', 'Não aplicável'];
-const fEmp = { k: 'empresaId', l: 'Empresa', t: 'empresa', w: 'w4', def: () => UI.empresa };
+const fEmp = { k: 'empresaId', l: 'Empresa', t: 'empresa', w: 'w4', def: empDef };
 const fCt = (req = true) => ({ k: 'contratoId', l: 'Contrato / posto', t: 'contrato', w: 'w4', req });
 const fComp = { k: 'comp', l: 'Competência', t: 'month', w: 'w3', req: true, def: () => (UI.comp && /^\d{4}-\d{2}$/.test(UI.comp) ? UI.comp : curComp()) };
 const ctCol = { k: 'contratoId', l: 'Cliente / posto', f: r => esc(ctNome(r.contratoId) || '—'), v: r => ctNome(r.contratoId), x: r => ctNome(r.contratoId) };
@@ -1169,7 +1316,7 @@ const MODS = {
   },
   dctf: {
     titulo: 'DCTFWeb e INSS', store: 'dctf', icon: 'landmark', novo: 'Nova competência DCTFWeb',
-    fields: [{ k: 'empresaId', l: 'Empresa responsável', t: 'empresa', req: true, w: 'w4', def: () => UI.empresa }, fComp, { k: 'prazo', l: 'Prazo', t: 'date', w: 'w3' }, { k: 'valor', l: 'Valor', t: 'money', min: 0, w: 'w2' },
+    fields: [{ k: 'empresaId', l: 'Empresa responsável', t: 'empresa', req: true, w: 'w4', def: empDef }, fComp, { k: 'prazo', l: 'Prazo', t: 'date', w: 'w3' }, { k: 'valor', l: 'Valor', t: 'money', min: 0, w: 'w2' },
       { k: 'declaracao', l: 'Declaração completa', t: 'select', opts: DOC_ST, w: 'w3' }, { k: 'recibo', l: 'Recibo de transmissão', t: 'select', opts: DOC_ST, w: 'w3' }, { k: 'resumoCreditos', l: 'Resumo de créditos', t: 'select', opts: DOC_ST, w: 'w3' }, { k: 'resumoDebitos', l: 'Resumo de débitos', t: 'select', opts: DOC_ST, w: 'w3' },
       { k: 'guia', l: 'Guia de pagamento (DARF)', t: 'select', opts: DOC_ST, w: 'w3' }, { k: 'comprovante', l: 'Comprovante de pagamento', t: 'select', opts: DOC_ST, w: 'w3' }, { k: 'dataTransmissao', l: 'Data de transmissão', t: 'date', w: 'w3' }, { k: 'dataPagamento', l: 'Data de pagamento', t: 'date', w: 'w3' },
       { k: 'status', l: 'Status', t: 'select', opts: STATUS8, def: 'Não iniciado', w: 'w3' }, { k: 'obs', l: 'Observações', t: 'textarea', w: 'w9' }],
@@ -1181,7 +1328,7 @@ const MODS = {
   },
   certidoes: {
     titulo: 'Certidões', store: 'certidoes', icon: 'shield-check', noComp: true, novo: 'Nova certidão',
-    fields: [{ k: 'empresaId', l: 'Empresa', t: 'empresa', req: true, w: 'w4', def: () => UI.empresa }, { k: 'tipo', l: 'Tipo de certidão', t: 'select', opts: TIPOS_CERT, req: true, w: 'w4' }, { k: 'numero', l: 'Número / código de controle', w: 'w4' },
+    fields: [{ k: 'empresaId', l: 'Empresa', t: 'empresa', req: true, w: 'w4', def: empDef }, { k: 'tipo', l: 'Tipo de certidão', t: 'select', opts: TIPOS_CERT, req: true, w: 'w4' }, { k: 'numero', l: 'Número / código de controle', w: 'w4' },
       { k: 'emissao', l: 'Data de emissão', t: 'date', w: 'w4' }, { k: 'validade', l: 'Data de validade', t: 'date', req: true, w: 'w4', valid: (v, o) => o.emissao && v && v < o.emissao ? 'Validade anterior à emissão.' : '' }, { k: 'resp', l: 'Responsável', t: 'resp', w: 'w4' }, { k: 'obs', l: 'Observações', t: 'textarea', w: 'w12' }],
     cols: [empCol, { k: 'tipo', l: 'Certidão', f: r => `<b>${esc(r.tipo)}</b>` }, { k: 'numero', l: 'Número' }, dCol('emissao', 'Emissão'), dCol('validade', 'Validade'), { k: 'dias', l: 'Dias restantes', num: true, f: r => { const c = CALC.cert(r); return c.dias === null ? '—' : `<b style="color:${c.dias < 0 ? 'var(--err)' : c.dias <= 15 ? '#c08a00' : 'inherit'}">${c.dias}</b>`; }, v: r => CALC.cert(r).dias, x: r => CALC.cert(r).dias }, { k: 'vinc', l: 'Contratos vinculados', f: r => r.contratos && r.contratos.length ? `${r.contratos.length} contrato(s)` : '<span class="muted">Todos da empresa</span>', x: r => (r.contratos || []).map(ctNome).join('; ') || 'Todos da empresa' }, { k: 'arq', l: 'Arquivo', f: r => r.anexos && r.anexos.length ? icon('paperclip') : '—' }, { k: 'resp', l: 'Resp.' }, stCol('st', 'Status', r => CALC.cert(r).st)],
     filtros: [{ k: 'st', l: 'Status', opts: ['Válida', 'Próxima do vencimento', 'Vencida'], get: r => CALC.cert(r).st }, { k: 'tipo', l: 'Tipo', opts: TIPOS_CERT, get: r => r.tipo }],
@@ -1224,7 +1371,7 @@ function camposPendentes(c) {
 function crudView(key, host, opt = {}) {
   const M = MODS[key];
   const F = UI.f[key] = UI.f[key] || {};
-  const base = () => S[M.store].filter(r => (M.store === 'certidoes' || M.store === 'dctf' ? (!UI.empresa || r.empresaId === UI.empresa) : matchEmp(r))).filter(r => M.noComp || matchComp(r)).filter(r => !opt.filter || opt.filter(r));
+  const base = () => S[M.store].filter(r => (M.store === 'certidoes' || M.store === 'dctf' ? empOk(r.empresaId) : matchEmp(r))).filter(r => M.noComp || matchComp(r)).filter(r => !opt.filter || opt.filter(r));
   const filtrar = () => {
     let rows = base();
     if (F.ct) rows = rows.filter(r => r.contratoId === F.ct || (r.rateio || []).some(x => x.contratoId === F.ct) || (key === 'contratos' && r.id === F.ct));
@@ -1242,7 +1389,7 @@ function crudView(key, host, opt = {}) {
     const rows = filtrar();
     if (M.kpis && !opt.hideKpis) { $('#ck_kpis', host).innerHTML = M.kpis(rows).map(([l, v, ic, c]) => `<div class="kpi" style="--c:${c}"><div class="l">${icon(ic)} ${l}</div><div class="v">${v}</div></div>`).join(''); refreshIcons($('#ck_kpis', host)); }
     renderTable($('#ck_tbl', host), { id: 'tb_' + key, rows, cols: M.cols, foot: M.foot, select: true, defSort: M.defSort,
-      actions: r => (M.actions ? M.actions(r) : '') + `<button class="btn sm" data-act="__edit" title="Editar">${icon('pencil')}</button><button class="btn sm d" data-act="__del" title="Excluir">${icon('trash-2')}</button>`,
+      actions: r => (M.actions ? M.actions(r) : '') + `<button class="btn sm" data-act="__edit" title="Editar">${icon('pencil')}</button>${can('excluir') ? `<button class="btn sm d" data-act="__del" title="Excluir">${icon('trash-2')}</button>` : ''}`,
       onSel: sel => drawBatch(sel), bind: h => h.addEventListener('click', async e => { const b = e.target.closest('[data-act]'); if (!b) return; const id = b.closest('tr').dataset.id; const r = S[M.store].find(x => x.id === id); if (!r) return; const a = b.dataset.act;
         if (a === '__edit') editRec(key, r); else if (a === '__del') { if (await confirmDlg('Excluir este registro? Esta ação não pode ser desfeita (os anexos permanecem na Central de Documentos).', { danger: true, ok: 'Excluir' })) { await removeRec(M.store, id); toast('Registro excluído.', 'ok'); render(); } } else M.onAct && M.onAct(a, r); }) });
     drawBatch(TABLES['tb_' + key].sel);
@@ -1250,11 +1397,11 @@ function crudView(key, host, opt = {}) {
   const drawBatch = sel => {
     const el = $('#ck_batch', host); if (!sel || !sel.size) { el.innerHTML = ''; return; }
     const stOpts = (M.fields.find(f => f.k === 'status') || {}).opts;
-    el.innerHTML = `<span class="row"><span class="tag info">${sel.size} selecionado(s)</span>${stOpts ? `<select id="bst"><option value="">Alterar status…</option>${optList(stOpts)}</select>` : ''}${(M.batch || []).map((b, i) => `<button class="btn sm" data-bb="${i}">${esc(b.l)}</button>`).join('')}<button class="btn sm d" id="bdel">${icon('trash-2')} Excluir</button></span>`;
+    el.innerHTML = `<span class="row"><span class="tag info">${sel.size} selecionado(s)</span>${stOpts ? `<select id="bst"><option value="">Alterar status…</option>${optList(stOpts)}</select>` : ''}${(M.batch || []).map((b, i) => `<button class="btn sm" data-bb="${i}">${esc(b.l)}</button>`).join('')}${can('excluir') ? `<button class="btn sm d" id="bdel">${icon('trash-2')} Excluir</button>` : ''}</span>`;
     refreshIcons(el);
     const bs = $('#bst', el); if (bs) bs.onchange = async () => { if (!bs.value) return; if (!await confirmDlg(`Alterar o status de ${sel.size} registro(s) para "${bs.value}"?`)) return; const arr = [...sel].map(id => S[M.store].find(x => x.id === id)).filter(Boolean); arr.forEach(r => r.status = bs.value); await saveMany(M.store, arr, `Status em lote → ${bs.value} (${arr.length})`); sel.clear(); toast('Status atualizado.', 'ok'); render(); };
     $$('[data-bb]', el).forEach(b => b.onclick = () => M.batch[+b.dataset.bb].fn([...sel]));
-    $('#bdel', el).onclick = async () => { if (!await confirmDlg(`Excluir ${sel.size} registro(s)?`, { danger: true, ok: 'Excluir' })) return; for (const id of [...sel]) await removeRec(M.store, id); sel.clear(); toast('Registros excluídos.', 'ok'); render(); };
+    if ($('#bdel', el)) $('#bdel', el).onclick = async () => { if (!await confirmDlg(`Excluir ${sel.size} registro(s)?`, { danger: true, ok: 'Excluir' })) return; for (const id of [...sel]) await removeRec(M.store, id); sel.clear(); toast('Registros excluídos.', 'ok'); render(); };
   };
   $('#ck_q', host).oninput = debounce(e => { F.q = e.target.value; UI.page['tb_' + key] = 1; draw(); });
   const cs = $('#ck_ct', host); if (cs) cs.onchange = e => { F.ct = e.target.value; UI.page['tb_' + key] = 1; draw(); };
@@ -1542,11 +1689,11 @@ V.dashboard = host => {
   const pre = S.prestacoes.filter(p => F(p) && inP(p)).map(p => CALC.prest(p));
   const ben = S.beneficios.filter(b => F(b) && inP(b));
   const fg = S.fgts.filter(f => F(f) && P.includes(f.comp));
-  const dc = S.dctf.filter(d => (!UI.empresa || d.empresaId === UI.empresa) && inP(d));
-  const certs = S.certidoes.filter(c => !UI.empresa || c.empresaId === UI.empresa).map(CALC.cert);
+  const dc = S.dctf.filter(d => empOk(d.empresaId) && inP(d));
+  const certs = S.certidoes.filter(c => empOk(c.empresaId)).map(CALC.cert);
   const dr = dre({ comps: P, contratoId: D.ct, agrupar: 'total' }).TOTAL || { resultado: 0, margem: null, liquida: 0 };
   const prev = sum(rec, 'liquido'), receb = sum(rec, 'recebido'), atr = sum(rec.filter(x => x.st === 'Em atraso'), 'saldo'), pago = sum(pag, 'pago');
-  const ativos = S.contratos.filter(c => !c.arquivado && (c.status || 'Ativo') === 'Ativo' && (!UI.empresa || c.empresaId === UI.empresa) && (!D.ct || c.id === D.ct)).length;
+  const ativos = S.contratos.filter(c => !c.arquivado && (c.status || 'Ativo') === 'Ativo' && empOk(c.empresaId) && (!D.ct || c.id === D.ct)).length;
   const per = P.length === 1 ? fmtCompL(P[0]) : fmtComp(P[0]) + ' a ' + fmtComp(P[P.length - 1]);
   const vazio = !S.contratos.length;
   host.innerHTML = `${vazio ? `<div class="card" style="margin-bottom:14px;border-left:4px solid var(--verde)"><h3>${icon('rocket')} Primeiros passos</h3><p class="muted" style="margin-top:0">Nenhum contrato cadastrado. Importe a planilha <b>CHECKLIST PRESTAÇÃO DE CONTAS</b> para carregar clientes, postos, checklists individuais, regras de envio e controles de FGTS, com prévia e conferência antes de gravar.</p><div class="row"><button class="btn p" data-go="importacao">${icon('file-up')} Importar planilha original</button><button class="btn" data-go="contratos">${icon('plus')} Cadastrar contrato manualmente</button><button class="btn" id="dDemo">${icon('flask-conical')} Ativar modo demonstração</button></div></div>` : ''}
@@ -1613,13 +1760,13 @@ V.dashboard = host => {
   const its = S.prestacoes.filter(p => F(p) && inP(p)).flatMap(p => p.itens);
   const okN = its.filter(i => CALC.itemAplicavel(i) && i.status === 'ok').length, apN = its.filter(CALC.itemAplicavel).length;
   if (its.length) chart('c8', { type: 'doughnut', data: { labels: ['Concluídos', 'Pendentes', 'Não aplicáveis/dispensados'], datasets: [{ data: [okN, apN - okN, its.length - apN], backgroundColor: ['#16a34a', '#d4a106', '#94a3b8'] }] }, options: { cutout: '62%', plugins: { title: { display: true, text: 'Conformidade: ' + fmtPct(apN ? okN / apN * 100 : null) } } } }); else $('#c8').parentElement.innerHTML = noData('Nenhum checklist no período.');
-  const es = S.empresas.concat([{ id: '', nomeFantasia: 'Empresa não atribuída' }]); const er = es.map(e => sum(S.receber.filter(r => recEmp(r) === e.id && inP(r) && r.status !== 'Cancelado'), r => CALC.rec(r).liquido)), ed = es.map(e => sum(S.pagar.filter(p => recEmp(p) === e.id && inP(p) && p.status !== 'Cancelado'), p => CALC.pag(p).valor));
+  const es = visEmpresas().concat(UI.allowed ? [] : [{ id: '', nomeFantasia: 'Empresa não atribuída' }]); const er = es.map(e => sum(S.receber.filter(r => recEmp(r) === e.id && inP(r) && r.status !== 'Cancelado'), r => CALC.rec(r).liquido)), ed = es.map(e => sum(S.pagar.filter(p => recEmp(p) === e.id && inP(p) && p.status !== 'Cancelado'), p => CALC.pag(p).valor));
   if (er.some(Boolean) || ed.some(Boolean)) chart('c9', { type: 'bar', data: { labels: es.map(e => e.nomeFantasia || e.razaoSocial), datasets: [{ label: 'Receitas', data: er, backgroundColor: '#0e7c4a' }, { label: 'Despesas', data: ed, backgroundColor: '#dc2626' }, { label: 'Resultado', data: er.map((v, i) => v - ed[i]), backgroundColor: '#1d3a6b' }] }, options: { scales: { y: { ticks: moneyTicks } } } }); else $('#c9').parentElement.innerHTML = noData('Sem lançamentos financeiros por empresa no período.');
 };
 
 V.empresas = host => {
   const per = UI.comp && /^\d{4}-\d{2}$/.test(UI.comp) ? [UI.comp] : null;
-  host.innerHTML = `<div class="toolbar"><span class="muted">Gestão independente e consolidada. Use o seletor de empresa no topo para filtrar todo o sistema.</span><span class="sp"></span><button class="btn p" id="eNew">${icon('plus')} Nova empresa</button></div><div class="grid g3">${S.empresas.map(e => {
+  host.innerHTML = `<div class="toolbar"><span class="muted">Gestão independente e consolidada. Use o seletor de empresa no topo para filtrar todo o sistema.</span><span class="sp"></span><button class="btn p" id="eNew">${icon('plus')} Nova empresa</button></div><div class="grid g3">${visEmpresas().map(e => {
     const cts = S.contratos.filter(c => c.empresaId === e.id && !c.arquivado);
     const inP = r => !per || per.includes(r.comp);
     const rec = sum(S.receber.filter(r => recEmp(r) === e.id && inP(r)), r => CALC.rec(r).recebido), des = sum(S.pagar.filter(p => recEmp(p) === e.id && inP(p)), p => CALC.pag(p).pago);
@@ -1635,10 +1782,10 @@ V.empresas = host => {
   $$('[data-ed]', host).forEach(b => b.onclick = async () => { const id = b.dataset.ed; const n = S.contratos.filter(c => c.empresaId === id).length; if (n) return toast(`Empresa possui ${n} contrato(s) vinculado(s). Reatribua-os antes de excluir.`, 'warn'); if (await confirmDlg('Excluir a empresa ' + esc(empNome(id)) + '?', { danger: true, ok: 'Excluir' })) { await removeRec('empresas', id); if (UI.empresa === id) setEmpresa(''); render(); } });
 };
 function empForm(e) {
-  const fields = [{ k: 'razaoSocial', l: 'Razão social', req: true, w: 'w6' }, { k: 'nomeFantasia', l: 'Nome fantasia', w: 'w6' }, { k: 'cnpj', l: 'CNPJ', t: 'cnpj', w: 'w4' }, { k: 'status', l: 'Situação cadastral', t: 'select', opts: ['Ativo', 'Pendente de confirmação cadastral', 'Inativo'], def: 'Ativo', w: 'w4' }, { k: 'cor', l: 'Cor institucional', t: 'color', def: '#13284b', w: 'w4' }, { k: 'endereco', l: 'Endereço', w: 'w12' }, { k: 'responsavel', l: 'Responsável', w: 'w4' }, { k: 'telefone', l: 'Telefone', t: 'tel', w: 'w4' }, { k: 'email', l: 'E-mail', t: 'email', w: 'w4' }, { k: 'obs', l: 'Observações', t: 'textarea', w: 'w12' }];
+  const fields = [{ k: 'razaoSocial', l: 'Razão social', req: true, w: 'w6' }, { k: 'nomeFantasia', l: 'Nome fantasia', w: 'w6' }, { k: 'cnpj', l: 'CNPJ', t: 'cnpj', w: 'w4' }, { k: 'status', l: 'Situação cadastral', t: 'select', opts: ['Ativo', 'Pendente de confirmação cadastral', 'Inativo'], def: 'Ativo', w: 'w4' }, { k: 'grupo', l: 'Grupo (acesso)', t: 'select', opts: ['Gradual', 'Corin'], req: true, def: () => SESS.escopo === 'Corin' ? 'Corin' : 'Gradual', w: 'w2' }, { k: 'cor', l: 'Cor', t: 'color', def: '#13284b', w: 'w2' }, { k: 'endereco', l: 'Endereço', w: 'w12' }, { k: 'responsavel', l: 'Responsável', w: 'w4' }, { k: 'telefone', l: 'Telefone', t: 'tel', w: 'w4' }, { k: 'email', l: 'E-mail', t: 'email', w: 'w4' }, { k: 'obs', l: 'Observações', t: 'textarea', w: 'w12' }];
   openForm({ title: e.id ? 'Editar empresa' : 'Nova empresa', fields, rec: e, ic: 'building-2', extraBody: `<div class="f w12" style="margin-top:12px"><label>Logomarca (PNG/JPG até 400 KB)</label><div class="row"><div class="emp-logo" id="lgPrev">${e.logo ? `<img src="${e.logo}">` : ''}</div><input type="file" id="lgFile" accept="image/png,image/jpeg,image/svg+xml"><button class="btn sm" id="lgRm" type="button">Remover</button></div></div>`,
     after: m => { let logo = e.logo || ''; m.logo = () => logo; $('#lgFile', m.el).onchange = ev => { const f = ev.target.files[0]; if (!f) return; if (f.size > 400 * 1024) { toast('Imagem acima de 400 KB.', 'warn'); return; } const rd = new FileReader(); rd.onload = () => { logo = rd.result; $('#lgPrev', m.el).innerHTML = `<img src="${logo}">`; }; rd.readAsDataURL(f); }; $('#lgRm', m.el).onclick = () => { logo = ''; $('#lgPrev', m.el).innerHTML = ''; }; },
-    onSave: async (o, m) => { o.logo = m.logo(); await save('empresas', Object.assign(e, o)); toast('Empresa salva.', 'ok'); renderShell(); render(); } });
+    onSave: async (o, m) => { o.logo = m.logo(); await save('empresas', Object.assign(e, o)); aplicarEscopo(); toast('Empresa salva.', 'ok'); renderShell(); render(); } });
 }
 V.contratos = host => {
   host.innerHTML = `<div class="tabs"><button data-tab="lista" class="${(UI.qs.tab || 'lista') === 'lista' ? 'on' : ''}">Contratos</button><button data-tab="conf" class="${UI.qs.tab === 'conf' ? 'on' : ''}">Conferência de nomes e duplicidades</button></div><div id="ctb"></div>`;
@@ -1739,7 +1886,7 @@ const novaLinhaCtrl = (c, comp) => ({ id: c.id + '|' + comp, contratoId: c.id, e
 function checklistView(host) {
   const cid = UI.qs.ct || UI.f.ckct || ''; const comp = UI.qs.comp || compAtual();
   UI.f.ckct = cid;
-  const lista = S.contratos.filter(c => !c.arquivado && (!UI.empresa || c.empresaId === UI.empresa)).sort((a, b) => a.nome.localeCompare(b.nome));
+  const lista = S.contratos.filter(c => !c.arquivado && empOk(c.empresaId)).sort((a, b) => a.nome.localeCompare(b.nome));
   const head = `<div class="toolbar"><select id="kct" style="min-width:260px">${optList([{ v: '', l: 'Selecione o contrato…' }].concat(lista.map(c => ({ v: c.id, l: c.nome }))), cid)}</select><input type="month" id="kcomp" value="${comp === 'SEM' ? '' : comp}">${S.prestacoes.some(p => p.contratoId === cid && p.comp === 'SEM') ? `<button class="btn sm ${comp === 'SEM' ? 'n' : ''}" id="ksem">Importado sem competência</button>` : ''}<span class="sp"></span><span id="kact"></span></div>`;
   host.innerHTML = head + '<div id="kbody"></div>';
   const nav = (c2, cp) => go(`prestacao?ct=${c2}&comp=${cp}`);
@@ -1860,7 +2007,7 @@ V.planos = h => crudView('planos', h);
 
 V.faturamento = host => {
   const c = compReal();
-  const cts = S.contratos.filter(x => !x.arquivado && (x.status || 'Ativo') === 'Ativo' && (!UI.empresa || x.empresaId === UI.empresa));
+  const cts = S.contratos.filter(x => !x.arquivado && (x.status || 'Ativo') === 'Ativo' && empOk(x.empresaId));
   const nfs = S.notas.filter(n => n.comp === c && matchEmp(n));
   const rows = cts.map(x => { const ns = nfs.filter(n => n.contratoId === x.id); const v = ns.filter(n => !['Cancelada', 'Substituída'].includes(n.status)); return { id: x.id, c: x, ns, v, st: !v.length ? 'A faturar' : v.every(n => n.status === 'Enviada') ? 'Enviada' : v.some(n => n.status === 'Pendente') ? 'Pendente' : 'Emitida' }; });
   const val = nfs.filter(n => !['Cancelada', 'Substituída'].includes(n.status));
@@ -1883,7 +2030,7 @@ V.fgts = host => {
   $$('[data-tab]', host).forEach(b => b.onclick = () => go('fgts?tab=' + b.dataset.tab));
   const b = $('#fgb', host);
   if (tab === 'lista') return crudView('fgtsLista', b);
-  const cts = S.contratos.filter(c => !c.arquivado && (!UI.empresa || c.empresaId === UI.empresa)).sort((a, b) => a.nome.localeCompare(b.nome));
+  const cts = S.contratos.filter(c => !c.arquivado && empOk(c.empresaId)).sort((a, b) => a.nome.localeCompare(b.nome));
   const cell = (c, m) => S.fgts.find(f => f.contratoId === c.id && f.mes === m && (f.ano || 0) === +F.ano);
   const cor = s => ({ 'Concluído': '#16a34a', 'Enviado': '#0e7c4a', 'Pendente': '#d4a106', 'Em andamento': '#2563eb', 'Em conferência': '#1d3a6b', 'Atrasado': '#dc2626', 'Não aplicável': '#94a3b8', 'Não iniciado': '#cbd5e1' }[s] || '#cbd5e1');
   b.innerHTML = `<div class="toolbar"><b>Ano:</b><select id="fga">${optList([{ v: 0, l: 'Não informado (importação)' }].concat([...new Set(anos.filter(Boolean).concat([new Date().getFullYear(), new Date().getFullYear() - 1]))].sort().map(a => ({ v: a, l: a }))), F.ano)}</select>${+F.ano === 0 ? '<span class="tag warn">Registros importados da coluna “junho” sem ano — confirme o ano para integrá-los ao histórico.</span><button class="btn sm" id="fgconf">Confirmar ano…</button>' : ''}<span class="sp"></span><div class="legend" style="margin:0">${['Concluído', 'Pendente', 'Em andamento', 'Atrasado', 'Não aplicável', 'Não iniciado'].map(s => `<span><i style="background:${cor(s)}"></i>${s}</span>`).join('')}</div>${exportMenu()}</div>
@@ -1944,9 +2091,9 @@ function extratoView(b, mv) {
 const contaNome = id => { const c = S.contas.find(x => x.id === id); return c ? `${c.banco} ${c.agencia || ''}/${c.conta || ''}` : ''; };
 function contasView(b) {
   b.innerHTML = `<div class="grid g2"><div class="card"><h3>${icon('landmark')} Contas bancárias<span class="sp"></span><button class="btn sm p" id="cnew">${icon('plus')} Conta</button></h3><div id="ctl"></div></div><div class="card"><h3>${icon('arrow-left-right')} Transferências entre contas próprias<span class="sp"></span><button class="btn sm p" id="tnew">${icon('plus')} Transferência</button></h3><div id="trl"></div></div></div>`;
-  const cF = [{ k: 'empresaId', l: 'Empresa', t: 'empresa', req: true, w: 'w6', def: () => UI.empresa }, { k: 'banco', l: 'Banco', req: true, w: 'w6' }, { k: 'agencia', l: 'Agência', w: 'w4' }, { k: 'conta', l: 'Conta', w: 'w4' }, { k: 'descricao', l: 'Descrição', w: 'w4' }, { k: 'saldoInicial', l: 'Saldo de abertura', t: 'money', w: 'w6' }, { k: 'dataSaldo', l: 'Data do saldo de abertura', t: 'date', w: 'w6' }];
+  const cF = [{ k: 'empresaId', l: 'Empresa', t: 'empresa', req: true, w: 'w6', def: empDef }, { k: 'banco', l: 'Banco', req: true, w: 'w6' }, { k: 'agencia', l: 'Agência', w: 'w4' }, { k: 'conta', l: 'Conta', w: 'w4' }, { k: 'descricao', l: 'Descrição', w: 'w4' }, { k: 'saldoInicial', l: 'Saldo de abertura', t: 'money', w: 'w6' }, { k: 'dataSaldo', l: 'Data do saldo de abertura', t: 'date', w: 'w6' }];
   const tF = [{ k: 'data', l: 'Data', t: 'date', req: true, def: today(), w: 'w4' }, { k: 'origem', l: 'Conta de origem', t: 'select', req: true, opts: () => S.contas.map(c => ({ v: c.id, l: contaNome(c.id) })), w: 'w4' }, { k: 'destino', l: 'Conta de destino', t: 'select', req: true, opts: () => S.contas.map(c => ({ v: c.id, l: contaNome(c.id) })), w: 'w4', valid: (v, o) => v === o.origem ? 'Origem e destino devem ser diferentes.' : '' }, { k: 'valor', l: 'Valor', t: 'money', req: true, min: 0.01, w: 'w4' }, { k: 'descricao', l: 'Descrição', w: 'w8' }];
-  const lista = S.contas.filter(c => !UI.empresa || c.empresaId === UI.empresa);
+  const lista = S.contas.filter(c => empOk(c.empresaId));
   renderTable($('#ctl', b), { id: 'contas', rows: lista, paginate: false, cols: [{ k: 'banco', l: 'Banco', f: r => `<b>${esc(r.banco)}</b><div class="small muted">${esc(r.agencia || '')}/${esc(r.conta || '')} ${esc(r.descricao || '')}</div>` }, { k: 'emp', l: 'Empresa', f: r => esc(empNome(r.empresaId)) }, mCol('saldoInicial', 'Abertura'), mCol('atual', 'Saldo atual', r => saldoConta(r, today()))], actions: r => `<button class="btn sm" data-ce="${r.id}">${icon('pencil')}</button><button class="btn sm d" data-cd="${r.id}">${icon('trash-2')}</button>`, empty: 'Nenhuma conta cadastrada.',
     bind: h => { $$('[data-ce]', h).forEach(x => x.onclick = () => openForm({ title: 'Conta bancária', fields: cF, rec: S.contas.find(c => c.id === x.dataset.ce), onSave: async o => { await save('contas', Object.assign(S.contas.find(c => c.id === x.dataset.ce), o)); render(); } })); $$('[data-cd]', h).forEach(x => x.onclick = async () => { if (await confirmDlg('Excluir conta? Lançamentos vinculados ficarão sem conta.', { danger: true })) { await removeRec('contas', x.dataset.cd); render(); } }); } });
   renderTable($('#trl', b), { id: 'transf', rows: S.transferencias.slice().sort((a, b) => b.data.localeCompare(a.data)), cols: [dCol('data', 'Data'), { k: 'o', l: 'Origem → destino', f: r => esc(contaNome(r.origem)) + ' → ' + esc(contaNome(r.destino)) }, mCol('valor', 'Valor'), { k: 'descricao', l: 'Descrição' }], actions: r => `<button class="btn sm d" data-td="${r.id}">${icon('trash-2')}</button>`, empty: 'Nenhuma transferência.', bind: h => $$('[data-td]', h).forEach(x => x.onclick = async () => { if (await confirmDlg('Excluir transferência?', { danger: true })) { await removeRec('transferencias', x.dataset.td); render(); } }) });
@@ -2002,7 +2149,7 @@ V.documentos = host => {
   const b = $('#dcb', host);
   if (tab === 'faltantes') return faltantesView(b);
   if (tab === 'pacote') return pacoteView(b);
-  const docs = S.documentos.filter(d => (!UI.empresa || d.empresaId === UI.empresa));
+  const docs = S.documentos.filter(d => empOk(d.empresaId));
   const tree = {}; docs.forEach(d => { const e = empNome(d.empresaId) || 'Sem empresa', c = ctNome(d.contratoId) || 'Geral da empresa'; (((tree[e] = tree[e] || {})[c] = tree[e][c] || {})[d.ano] = tree[e][c][d.ano] || {})[d.mes] = ((tree[e][c][d.ano] || {})[d.mes] || {}); const cat = d.categoria || 'Outros'; tree[e][c][d.ano][d.mes][cat] = (tree[e][c][d.ano][d.mes][cat] || 0) + 1; });
   const p = F.path;
   let rows = docs.filter(d => (!p[0] || (empNome(d.empresaId) || 'Sem empresa') === p[0]) && (!p[1] || (ctNome(d.contratoId) || 'Geral da empresa') === p[1]) && (!p[2] || d.ano === p[2]) && (!p[3] || d.mes === p[3]) && (!p[4] || (d.categoria || 'Outros') === p[4]));
@@ -2038,7 +2185,7 @@ function versoesDlg(id) {
   $$('[data-vf]', m.el).forEach(b => b.onclick = async () => { const f = await getFile(b.dataset.vf); if (f) download(f.blob, f.nome); });
 }
 function uploadDocsDlg(path = []) {
-  const eDef = path[0] ? (S.empresas.find(e => (e.nomeFantasia || e.razaoSocial) === path[0]) || {}).id : UI.empresa;
+  const eDef = path[0] ? (S.empresas.find(e => (e.nomeFantasia || e.razaoSocial) === path[0]) || {}).id : empDef();
   const cDef = path[1] ? (S.contratos.find(c => c.nome === path[1]) || {}).id : '';
   const fields = [{ k: 'empresaId', l: 'Empresa', t: 'empresa', def: eDef, w: 'w6' }, { k: 'contratoId', l: 'Cliente / contrato', t: 'contrato', def: cDef, blank: 'Geral da empresa', w: 'w6' }, { k: 'comp', l: 'Ano/mês de referência', t: 'month', req: true, def: path[2] && path[3] ? path[2] + '-' + path[3] : compReal(), w: 'w6' }, { k: 'categoria', l: 'Categoria', t: 'select', opts: Object.values(CATS).concat(['Contratos', 'Comprovantes de recebimento', 'Comprovantes de pagamento', 'Comprovantes de envio', 'Plano de Ação', 'Outros']), def: path[4] || 'Outros', w: 'w6' }];
   openForm({ title: 'Enviar arquivos', fields, ic: 'upload', extraBody: `<div class="f w12" style="margin-top:12px"><label>Arquivos (PDF, imagens, XML, Excel — múltiplos)</label><input type="file" id="upf" multiple accept=".pdf,.xml,image/*,.xlsx,.xls,.csv"></div>`,
@@ -2103,7 +2250,7 @@ async function zipDocs(ids, nome, extras = []) {
 
 /* ===================== VIEWS: KPIs, Relatórios, Notificações, Configurações, Importação, Backup ===================== */
 const KPI_DEF = [
-  { k: 'faturamento', n: 'Percentual de faturamento realizado', f: 'NF emitidas/enviadas (valor bruto) ÷ soma do valor mensal dos contratos ativos × 100', c: 'Considera notas não canceladas/substituídas da competência e contratos com valor mensal cadastrado.', calc: cs => { const v = sum(S.contratos.filter(c => !c.arquivado && (c.status || 'Ativo') === 'Ativo' && (!UI.empresa || c.empresaId === UI.empresa)), 'valorMensal') * cs.length; const nf = sum(S.notas.filter(n => matchEmp(n) && cs.includes(n.comp) && ['Emitida', 'Enviada'].includes(n.status)), 'valorBruto'); return v ? nf / v * 100 : null; } },
+  { k: 'faturamento', n: 'Percentual de faturamento realizado', f: 'NF emitidas/enviadas (valor bruto) ÷ soma do valor mensal dos contratos ativos × 100', c: 'Considera notas não canceladas/substituídas da competência e contratos com valor mensal cadastrado.', calc: cs => { const v = sum(S.contratos.filter(c => !c.arquivado && (c.status || 'Ativo') === 'Ativo' && empOk(c.empresaId)), 'valorMensal') * cs.length; const nf = sum(S.notas.filter(n => matchEmp(n) && cs.includes(n.comp) && ['Emitida', 'Enviada'].includes(n.status)), 'valorBruto'); return v ? nf / v * 100 : null; } },
   { k: 'recebimento', n: 'Percentual de recebimento', f: 'Valor recebido ÷ receita prevista (líquida) × 100', c: 'Títulos a receber das competências, exceto cancelados.', calc: cs => { const r = S.receber.filter(r => matchEmp(r) && cs.includes(r.comp) && r.status !== 'Cancelado').map(CALC.rec); const p = sum(r, 'liquido'); return p ? sum(r, 'recebido') / p * 100 : null; } },
   { k: 'inadimplencia', n: 'Índice de inadimplência', inv: true, f: 'Saldo de títulos em atraso ÷ receita prevista × 100', c: 'Em atraso = vencimento anterior à data atual e saldo em aberto.', calc: cs => { const r = S.receber.filter(r => matchEmp(r) && cs.includes(r.comp) && r.status !== 'Cancelado').map(CALC.rec); const p = sum(r, 'liquido'); return p ? sum(r.filter(x => x.st === 'Em atraso'), 'saldo') / p * 100 : null; } },
   { k: 'margem', n: 'Margem operacional', f: 'Resultado operacional ÷ receita líquida × 100', c: 'DRE gerencial com dados cadastrados; N/A sem receita líquida.', calc: cs => (dre({ comps: cs, agrupar: 'total' }).TOTAL || {}).margem ?? null },
@@ -2112,7 +2259,7 @@ const KPI_DEF = [
   { k: 'prestPrazo', n: 'Prestações enviadas dentro do prazo', f: 'Prestações enviadas com data de envio ≤ data limite ÷ prestações com documentos aplicáveis × 100', c: 'Diferencia documentação preparada de prestação efetivamente enviada.', calc: cs => { const ps = S.prestacoes.filter(p => matchEmp(p) && cs.includes(p.comp)); const a = ps.filter(p => CALC.prest(p).apl); return a.length ? a.filter(p => p.envioStatus === 'Enviado' && p.dataEnvio && p.dataEnvio <= CALC.prest(p).limite).length / a.length * 100 : null; } },
   { k: 'conformidade', n: 'Índice de conformidade documental', f: 'Documentos aplicáveis concluídos (OK) ÷ documentos aplicáveis × 100', c: 'Todos os checklists das competências.', calc: cs => { const its = S.prestacoes.filter(p => matchEmp(p) && cs.includes(p.comp)).flatMap(p => p.itens).filter(CALC.itemAplicavel); return its.length ? its.filter(i => i.status === 'ok').length / its.length * 100 : null; } },
   { k: 'beneficios', n: 'Benefícios regularizados', f: 'Lançamentos de benefícios concluídos/enviados ÷ total × 100', c: 'Exclui lançamentos não aplicáveis.', calc: cs => { const b = S.beneficios.filter(b => matchEmp(b) && cs.includes(b.comp) && b.status !== 'Não aplicável'); return b.length ? b.filter(x => ['Concluído', 'Enviado'].includes(x.status)).length / b.length * 100 : null; } },
-  { k: 'fiscais', n: 'Obrigações fiscais regularizadas', f: '(DCTFWeb/INSS + FGTS concluídos) ÷ total de obrigações × 100', c: 'FGTS sem ano informado não entra no cálculo por competência.', calc: cs => { const d = S.dctf.filter(x => (!UI.empresa || x.empresaId === UI.empresa) && cs.includes(x.comp) && x.status !== 'Não aplicável'); const f = S.fgts.filter(x => matchEmp(x) && cs.includes(x.comp) && x.status !== 'Não aplicável'); const t = d.concat(f); return t.length ? t.filter(x => ['Concluído', 'Enviado'].includes(x.status)).length / t.length * 100 : null; } }
+  { k: 'fiscais', n: 'Obrigações fiscais regularizadas', f: '(DCTFWeb/INSS + FGTS concluídos) ÷ total de obrigações × 100', c: 'FGTS sem ano informado não entra no cálculo por competência.', calc: cs => { const d = S.dctf.filter(x => empOk(x.empresaId) && cs.includes(x.comp) && x.status !== 'Não aplicável'); const f = S.fgts.filter(x => matchEmp(x) && cs.includes(x.comp) && x.status !== 'Não aplicável'); const t = d.concat(f); return t.length ? t.filter(x => ['Concluído', 'Enviado'].includes(x.status)).length / t.length * 100 : null; } }
 ];
 function pendenciasPorResp(cs) { const m = {}; S.prestacoes.filter(p => matchEmp(p) && cs.includes(p.comp)).forEach(p => p.itens.filter(i => CALC.itemAplicavel(i) && i.status !== 'ok' && (i.obrig !== 'quando_necessario' || i.status)).forEach(i => { const r = i.resp || p.resp || 'Sem responsável'; m[r] = (m[r] || 0) + 1; })); S.planos.filter(p => matchEmp(p) && !['Concluído', 'Cancelado'].includes(p.status)).forEach(p => { const r = p.quem || 'Sem responsável'; m[r] = (m[r] || 0) + 1; }); return m; }
 function tempoMedio(cs) { const ds = []; S.prestacoes.filter(p => matchEmp(p) && cs.includes(p.comp)).forEach(p => p.itens.forEach(i => { const h = i.hist || []; const a = h.find(x => !x.campo && x.para === 'pendente'); const b = a && h.find(x => !x.campo && x.para === 'ok' && x.ts > a.ts); if (b) ds.push((b.ts - a.ts) / 86400000); })); S.planos.filter(p => matchEmp(p) && p.status === 'Concluído' && p.conclusao && p.criadoEm).forEach(p => ds.push(Math.max(0, (parseDate(p.conclusao) - p.criadoEm) / 86400000))); return ds.length ? sum(ds) / ds.length : null; }
@@ -2142,8 +2289,8 @@ function buildReport(k, F) {
   const L = (store, M) => ({ cols: MODS[M].cols.map(c => Object.assign({}, c, { v: c.x || c.v })), rows: S[store].filter(r => Fc(r) && (MODS[M].noComp || inP(r))) });
   switch (k) {
     case 'fin_cons': return { cols: finCols('Competência'), rows: P.map(c => { const r = finRow(fmtComp(c), x => Fc(x) && x.comp === c, x => Fc(x) && x.comp === c); return r; }) };
-    case 'fin_emp': return { cols: finCols('Empresa'), rows: S.empresas.filter(e => !UI.empresa || e.id === UI.empresa).map(e => finRow(e.razaoSocial, x => recEmp(x) === e.id && (!F.ct || x.contratoId === F.ct), x => recEmp(x) === e.id && (!F.ct || x.contratoId === F.ct))) };
-    case 'fin_ct': return { cols: finCols('Contrato'), rows: S.contratos.filter(c => (!UI.empresa || c.empresaId === UI.empresa) && (!F.ct || c.id === F.ct)).map(c => finRow(c.nome, x => x.contratoId === c.id, x => x.contratoId === c.id || (x.rateio || []).some(y => y.contratoId === c.id))).filter(r => r.prev || r.desp) };
+    case 'fin_emp': return { cols: finCols('Empresa'), rows: S.empresas.filter(e => empOk(e.id)).map(e => finRow(e.razaoSocial, x => recEmp(x) === e.id && (!F.ct || x.contratoId === F.ct), x => recEmp(x) === e.id && (!F.ct || x.contratoId === F.ct))) };
+    case 'fin_ct': return { cols: finCols('Contrato'), rows: S.contratos.filter(c => empOk(c.empresaId) && (!F.ct || c.id === F.ct)).map(c => finRow(c.nome, x => x.contratoId === c.id, x => x.contratoId === c.id || (x.rateio || []).some(y => y.contratoId === c.id))).filter(r => r.prev || r.desp) };
     case 'fat': return L('notas', 'notas');
     case 'pagar': return L('pagar', 'pagar');
     case 'receber': return L('receber', 'receber');
@@ -2155,14 +2302,14 @@ function buildReport(k, F) {
     case 'pend': { const rows = []; S.prestacoes.filter(p => Fc(p) && inP(p)).forEach(p => p.itens.filter(i => CALC.itemAplicavel(i) && i.status !== 'ok' && (i.obrig !== 'quando_necessario' || i.status)).forEach(i => rows.push({ id: p.id + i.code, p, i }))); return { cols: [{ l: 'Cliente', v: r => ctNome(r.p.contratoId) }, { l: 'Competência', v: r => fmtComp(r.p.comp) }, { l: 'Item', v: r => r.i.code }, { l: 'Documento', v: r => r.i.desc }, { l: 'Situação', v: r => stLbl(r.i.status) }, { l: 'Responsável', v: r => r.i.resp || r.p.resp || '' }, { l: 'Data limite', v: r => fmtDate(CALC.prest(r.p).limite) }, { l: 'Justificativa', v: r => r.i.just || '' }], rows }; }
     case 'benef': return L('beneficios', 'beneficios');
     case 'fgts': return { cols: MODS.fgtsLista.cols.map(c => Object.assign({}, c, { v: c.x || c.v })), rows: S.fgts.filter(r => Fc(r) && (!r.comp || inP(r))) };
-    case 'inss': return { cols: MODS.dctf.cols.map(c => Object.assign({}, c, { v: c.x || c.v })), rows: S.dctf.filter(d => (!UI.empresa || d.empresaId === UI.empresa) && inP(d)) };
-    case 'cert': return { cols: MODS.certidoes.cols.map(c => Object.assign({}, c, { v: c.x || c.v })), rows: S.certidoes.filter(c => !UI.empresa || c.empresaId === UI.empresa) };
+    case 'inss': return { cols: MODS.dctf.cols.map(c => Object.assign({}, c, { v: c.x || c.v })), rows: S.dctf.filter(d => empOk(d.empresaId) && inP(d)) };
+    case 'cert': return { cols: MODS.certidoes.cols.map(c => Object.assign({}, c, { v: c.x || c.v })), rows: S.certidoes.filter(c => empOk(c.empresaId)) };
     case 'venc': { const t = today(), rows = []; const add = (tipo, desc, data, valor, resp) => rows.push({ id: rows.length + '', tipo, desc, data, valor, resp });
       S.pagar.filter(Fc).forEach(p => { const c = CALC.pag(p); if (c.st === 'Vencido') add('Conta a pagar', `${p.categoria} · ${p.fornecedor || ''}`, p.vencimento, c.saldo); });
       S.receber.filter(Fc).forEach(r => { const c = CALC.rec(r); if (c.st === 'Em atraso') add('Fatura em atraso', ctNome(r.contratoId), r.vencimento, c.saldo); });
       S.prestacoes.filter(Fc).forEach(p => { const c = CALC.prest(p); if (c.cor === 'err') add('Prestação de contas', ctNome(p.contratoId) + ' ' + fmtComp(p.comp), c.limite, null, p.resp); });
-      S.certidoes.filter(c => !UI.empresa || c.empresaId === UI.empresa).forEach(c => { if (CALC.cert(c).st === 'Vencida') add('Certidão', c.tipo + ' · ' + empNome(c.empresaId), c.validade, null, c.resp); });
-      S.dctf.filter(d => (!UI.empresa || d.empresaId === UI.empresa) && d.prazo && d.prazo < t && !['Concluído', 'Enviado', 'Não aplicável'].includes(d.status)).forEach(d => add('DCTFWeb/INSS', empNome(d.empresaId) + ' ' + fmtComp(d.comp), d.prazo, d.valor));
+      S.certidoes.filter(c => empOk(c.empresaId)).forEach(c => { if (CALC.cert(c).st === 'Vencida') add('Certidão', c.tipo + ' · ' + empNome(c.empresaId), c.validade, null, c.resp); });
+      S.dctf.filter(d => empOk(d.empresaId) && d.prazo && d.prazo < t && !['Concluído', 'Enviado', 'Não aplicável'].includes(d.status)).forEach(d => add('DCTFWeb/INSS', empNome(d.empresaId) + ' ' + fmtComp(d.comp), d.prazo, d.valor));
       S.fgts.filter(f => Fc(f) && f.vencimento && f.vencimento < t && !f.dataPagamento && !['Concluído', 'Enviado', 'Não aplicável'].includes(f.status)).forEach(f => add('FGTS', ctNome(f.contratoId), f.vencimento, f.valor));
       S.beneficios.filter(b => Fc(b) && b.vencimento && b.vencimento < t && !b.dataPagamento && !['Concluído', 'Enviado', 'Não aplicável'].includes(b.status)).forEach(b => add('Benefício', b.tipo + ' · ' + ctNome(b.contratoId), b.vencimento, CALC.benef(b).total));
       S.planos.filter(p => matchEmp(p) && p.prazo && p.prazo < t && !['Concluído', 'Cancelado'].includes(p.status)).forEach(p => add('Plano de ação', p.oque || p.problema, p.prazo, null, p.quem));
@@ -2255,11 +2402,12 @@ function competenciasView(b) {
 /* ---------- Configurações ---------- */
 V.configuracoes = host => {
   const tab = UI.qs.tab || 'geral'; const C = cfg();
-  const tabs = [['geral', 'Geral e prazos'], ['alertas', 'Alertas'], ['metas', 'Metas dos indicadores'], ['benef', 'Valores de benefícios'], ['resp', 'Responsáveis'], ['comp', 'Competências'], ['import', 'Importação'], ['demo', 'Modo demonstração'], ['perfis', 'Perfis e implantação']];
+  const tabs = (isGer() ? [['acesso', 'Acesso e senhas']] : []).concat([['geral', 'Geral e prazos'], ['alertas', 'Alertas'], ['metas', 'Metas dos indicadores'], ['benef', 'Valores de benefícios'], ['resp', 'Responsáveis'], ['comp', 'Competências'], ['import', 'Importação'], ['demo', 'Modo demonstração'], ['perfis', 'Perfis e implantação']]);
   host.innerHTML = `<div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div><div id="cfb"></div>`;
   $$('[data-tab]', host).forEach(b => b.onclick = () => go('configuracoes?tab=' + b.dataset.tab));
   const b = $('#cfb', host);
   const saveC = async (desc) => { await save('config', C, { desc }); toast('Configurações salvas.', 'ok'); renderShell(); };
+  if (tab === 'acesso') { acessoView(b); return; }
   if (tab === 'geral') { b.innerHTML = `<div class="card" style="max-width:720px"><div class="fg"><div class="f w6"><label>Prazo padrão da prestação (dia do mês)</label><input type="number" id="g1" min="1" max="31" value="${C.prazoDiaPadrao}"></div><div class="f w6"><label>Mês de entrega padrão</label><select id="g2">${optList([{ v: 1, l: 'Mês seguinte à competência' }, { v: 0, l: 'Mesmo mês' }], C.mesEntregaPadrao)}</select></div><div class="f w12"><span class="hint">Usados quando o contrato não possui regra própria. Cada contrato pode ter prazo, forma de envio, portal, e-mails por categoria e checklist próprios (Clientes e Contratos › Regras).</span></div></div><div class="row" style="margin-top:12px"><button class="btn p" id="gsv">${icon('save')} Salvar</button></div></div>`;
     $('#gsv', b).onclick = async () => { C.prazoDiaPadrao = +$('#g1', b).value || 10; C.mesEntregaPadrao = +$('#g2', b).value; await saveC('Prazos padrão'); }; }
   if (tab === 'alertas') { b.innerHTML = `<div class="card" style="max-width:720px"><div class="fg"><div class="f w12"><label>Certidões — antecedências de alerta (dias, separados por vírgula)</label><input id="a1" value="${(C.alertasCert || []).join(', ')}"></div><div class="f w6"><label>Prestação de contas próxima do vencimento (dias)</label><input type="number" id="a2" min="0" value="${C.alertaPrest}"></div><div class="f w6"><label>Contas a pagar próximas do vencimento (dias)</label><input type="number" id="a3" min="0" value="${C.alertaConta}"></div><div class="f w6"><label>Benefícios pendentes (dias antes do vencimento)</label><input type="number" id="a4" min="0" value="${C.alertaBenef}"></div><div class="f w6"><label>Contrato próximo do encerramento (dias)</label><input type="number" id="a5" min="0" value="${C.alertaContrato}"></div></div><div class="row" style="margin-top:12px"><button class="btn p" id="asv">${icon('save')} Salvar</button><button class="btn" id="aclr">Restaurar notificações lidas</button></div></div>`;
@@ -2278,7 +2426,7 @@ V.configuracoes = host => {
   if (tab === 'demo') { const n = STORES.reduce((a, s) => a + S[s].filter(r => r.demo).length, 0); b.innerHTML = `<div class="card" style="max-width:760px;border-left:4px solid var(--warn)"><h3>${icon('flask-conical')} Modo demonstração</h3><p>Gera lançamentos <b>fictícios</b> (receitas, despesas, notas, benefícios, FGTS, certidões, DCTFWeb e movimentação de checklists) para os últimos 6 meses, permitindo testar dashboards, DRE e relatórios. Todos os registros ficam marcados como demonstração e uma faixa de aviso é exibida em todas as telas.</p><p class="small muted">Os dashboards nunca exibem valores fictícios fora deste modo. Contratos reais não são alterados; caso não existam contratos, são criados contratos de demonstração.</p><div class="row"><button class="btn p" id="dmon">${icon('play')} Gerar dados de demonstração</button><button class="btn d" id="dmoff" ${n ? '' : 'disabled'}>${icon('trash-2')} Remover dados de demonstração (${n})</button></div></div>`;
     $('#dmon', b).onclick = async () => { if (n && !await confirmDlg('Já existem dados de demonstração. Gerar mais?')) return; await gerarDemo(); };
     $('#dmoff', b).onclick = async () => { if (!await confirmDlg(`Remover ${n} registro(s) de demonstração?`, { danger: true, ok: 'Remover' })) return; for (const s of STORES) { const arr = S[s].filter(r => r.demo); for (const r of arr) { await DB.del(s, r.id); } S[s] = S[s].filter(r => !r.demo); } C.demo = false; await saveC('Dados de demonstração removidos'); render(); }; }
-  if (tab === 'perfis') { b.innerHTML = `<div class="grid g2"><div class="card"><h3>${icon('users')} Perfis previstos (versão corporativa com servidor)</h3><table class="t"><tbody>${[['Administrador', 'Configurações, usuários, permissões, backup, reabertura de competências'], ['Diretoria', 'Consulta total, dashboards, relatórios e aprovações'], ['Gestor financeiro', 'Financeiro completo, DRE, fluxo de caixa, metas'], ['Analista financeiro', 'Contas a pagar/receber, faturamento, notas fiscais'], ['Departamento pessoal', 'Folha, benefícios, FGTS, DCTFWeb, rescisões, checklists'], ['Operacional', 'Checklists e documentos dos contratos atribuídos'], ['Usuário de consulta', 'Somente leitura']].map(([p, d]) => `<tr><td><b>${p}</b></td><td class="small">${d}</td></tr>`).join('')}</tbody></table><p class="small muted">Esta versão local <b>não possui autenticação</b>: qualquer pessoa com acesso a este navegador acessa os dados. Não há simulação de login, pois autenticação em JavaScript local não é mecanismo real de segurança.</p></div>
+  if (tab === 'perfis') { b.innerHTML = `<div class="grid g2"><div class="card"><h3>${icon('users')} Perfis previstos (versão corporativa com servidor)</h3><table class="t"><tbody>${[['Administrador', 'Configurações, usuários, permissões, backup, reabertura de competências'], ['Diretoria', 'Consulta total, dashboards, relatórios e aprovações'], ['Gestor financeiro', 'Financeiro completo, DRE, fluxo de caixa, metas'], ['Analista financeiro', 'Contas a pagar/receber, faturamento, notas fiscais'], ['Departamento pessoal', 'Folha, benefícios, FGTS, DCTFWeb, rescisões, checklists'], ['Operacional', 'Checklists e documentos dos contratos atribuídos'], ['Usuário de consulta', 'Somente leitura']].map(([p, d]) => `<tr><td><b>${p}</b></td><td class="small">${d}</td></tr>`).join('')}</tbody></table><p class="small muted">Nesta versão local, o acesso é controlado por <b>perfil (Gerência/Administrativo) e empresa</b>, com senhas definidas pela Gerência em Configurações › Acesso e senhas. É uma proteção para uso compartilhado do computador: os dados ficam no navegador e não substituem a autenticação em servidor recomendada para a versão corporativa.</p></div>
     <div class="card"><h3>${icon('server')} Orientações para implantação corporativa</h3><ul class="small" style="padding-left:18px;margin:0"><li>A camada de dados está isolada no objeto <code>DB</code> (IndexedDB) com coleções equivalentes a tabelas — substitua por um adaptador Supabase/PostgreSQL ou API REST mantendo as mesmas coleções.</li><li>Implemente autenticação real (Supabase Auth, OAuth/SSO corporativo) e Row Level Security por empresa e perfil.</li><li>Armazene arquivos em storage com controle de acesso (bucket privado, URLs assinadas) e criptografia em repouso.</li><li>Trilha de auditoria no servidor (imutável), com usuário, IP e data/hora.</li><li>LGPD: os documentos trabalhistas contêm dados pessoais (CPF, salários, endereços). Defina base legal, controle de acesso mínimo, política de retenção e descarte, registro de operações de tratamento e canal do titular.</li><li>Notificações externas (e-mail/WhatsApp) e emissão fiscal oficial dependem de integrações com provedores (SMTP/API, emissor NFS-e municipal).</li><li>Backups automáticos agendados no servidor e testes periódicos de restauração.</li></ul></div></div>`; }
   refreshIcons(b);
 };
@@ -2388,12 +2536,12 @@ V.backup = host => {
   $$('[data-tab]', host).forEach(b => b.onclick = () => go('backup?tab=' + b.dataset.tab));
   const b = $('#bkb', host);
   if (tab === 'log') { const F = UI.f.log = UI.f.log || {}; let rows = S.log.slice(); if (F.q) rows = rows.filter(l => norm(l.desc + ' ' + l.store + ' ' + l.acao).includes(norm(F.q))); if (F.a) rows = rows.filter(l => l.acao === F.a);
-    b.innerHTML = `<div class="toolbar"><div class="gsearch"><i data-lucide="search"></i><input id="lq" placeholder="Buscar no log…" value="${esc(F.q || '')}"></div><select id="la"><option value="">Todas as ações</option>${optList(['Inclusão', 'Alteração', 'Exclusão', 'Lote', 'Exportação', 'Restauração'], F.a)}</select><span class="sp"></span>${exportMenu()}</div><div id="ltb"></div>`;
-    const cols = [{ k: 'ts', l: 'Data/hora', f: r => fmtDT(r.ts), x: r => fmtDT(r.ts) }, { k: 'acao', l: 'Ação', f: r => tag(r.acao) }, { k: 'store', l: 'Módulo' }, { k: 'desc', l: 'Descrição' }];
+    b.innerHTML = `<div class="toolbar"><div class="gsearch"><i data-lucide="search"></i><input id="lq" placeholder="Buscar no log…" value="${esc(F.q || '')}"></div><select id="la"><option value="">Todas as ações</option>${optList(['Acesso', 'Inclusão', 'Alteração', 'Exclusão', 'Lote', 'Exportação', 'Restauração'], F.a)}</select><span class="sp"></span>${exportMenu()}</div><div id="ltb"></div>`;
+    const cols = [{ k: 'ts', l: 'Data/hora', f: r => fmtDT(r.ts), x: r => fmtDT(r.ts) }, { k: 'quem', l: 'Usuário', f: r => esc(r.quem || '—') }, { k: 'acao', l: 'Ação', f: r => tag(r.acao) }, { k: 'store', l: 'Módulo' }, { k: 'desc', l: 'Descrição' }];
     renderTable($('#ltb', b), { id: 'log', rows, cols, defSort: { k: 'ts', d: 'desc' }, pageSize: 50 });
     $('#lq', b).oninput = debounce(e => { F.q = e.target.value; render(); const i = $('#lq'); i.focus(); i.setSelectionRange(99, 99); }, 400); $('#la', b).onchange = e => { F.a = e.target.value; render(); };
     bindExport(b, () => ({ title: 'Registro de alterações', cols, rows: TABLES.log.sorted })); refreshIcons(b); return; }
-  if (tab === 'sobre') { b.innerHTML = `<div class="card" style="max-width:900px"><h3>${icon('book-open')} Como utilizar</h3><ol style="padding-left:18px"><li><b>Importe a planilha</b> (Configurações › Importação ou botão no Dashboard): revise a prévia, ajuste nomes/uniões e confirme.</li><li><b>Confira os contratos</b> (Clientes e Contratos › Conferência): atribua a empresa a cada contrato e confirme nomes semelhantes como distintos ou unifique.</li><li><b>Complete o cadastro</b> dos contratos (CNPJ, valor mensal, dias de faturamento/vencimento, prazos) e ajuste as regras e o checklist modelo de cada cliente.</li><li><b>Abra a competência</b> do mês (seletor de competência ou Configurações › Competências): checklists e controle mensal são gerados a partir dos modelos, sem copiar status.</li><li>Registre <b>notas fiscais, títulos a receber, despesas, benefícios, folha, FGTS, DCTFWeb, certidões e rescisões</b>; use o botão de checklist nesses módulos para refletir os documentos na prestação de contas.</li><li>Marque os itens do checklist, anexe os arquivos, gere o <b>PDF/pacote</b> e registre o envio com comprovante.</li><li>Acompanhe Dashboard, KPIs, DRE, Calendário e Notificações; exporte relatórios e faça <b>backup JSON</b> periodicamente.</li></ol><h3>${icon('info')} Limitações da versão local (HTML)</h3><ul style="padding-left:18px"><li><b>Armazenamento local:</b> os dados ficam no IndexedDB deste navegador, neste computador. Limpar dados do navegador, usar janela anônima ou outro navegador/computador resulta em base vazia. Faça backups regulares em JSON.</li><li><b>Sem multiusuário:</b> não há sincronização entre usuários nem controle de concorrência.</li><li><b>Sem autenticação real:</b> não há login nem permissões nesta versão (ver Configurações › Perfis e implantação).</li><li><b>Dependências externas (requerem internet no primeiro carregamento):</b> fonte Poppins (Google Fonts), Chart.js (gráficos), SheetJS (importação/exportação Excel), jsPDF + AutoTable (PDF), PDF-Lib (unificação de PDFs), JSZip (pacotes .zip) e Lucide (ícones), via cdn.jsdelivr.net. Sem conexão, o cadastro, checklists, cálculos e o backup JSON continuam funcionando; gráficos, Excel, PDF e ícones ficam indisponíveis.</li><li><b>Notificações:</b> exibidas somente com o aplicativo aberto.</li><li><b>Envio de documentos:</b> o sistema não envia e-mails nem acessa portais — gera mensagens para revisão e pacotes para envio manual.</li><li><b>Emissão fiscal:</b> apenas controle documental; emissão oficial requer integração com o emissor.</li><li><b>Capacidade:</b> o limite de armazenamento depende do navegador (normalmente centenas de MB a alguns GB). Arquivos grandes reduzem o espaço disponível.</li></ul><div id="stq" class="small muted"></div><button class="btn sm" id="pst">${icon('hard-drive')} Solicitar armazenamento persistente</button></div>`;
+  if (tab === 'sobre') { b.innerHTML = `<div class="card" style="max-width:900px"><h3>${icon('book-open')} Como utilizar</h3><ol style="padding-left:18px"><li><b>Importe a planilha</b> (Configurações › Importação ou botão no Dashboard): revise a prévia, ajuste nomes/uniões e confirme.</li><li><b>Confira os contratos</b> (Clientes e Contratos › Conferência): atribua a empresa a cada contrato e confirme nomes semelhantes como distintos ou unifique.</li><li><b>Complete o cadastro</b> dos contratos (CNPJ, valor mensal, dias de faturamento/vencimento, prazos) e ajuste as regras e o checklist modelo de cada cliente.</li><li><b>Abra a competência</b> do mês (seletor de competência ou Configurações › Competências): checklists e controle mensal são gerados a partir dos modelos, sem copiar status.</li><li>Registre <b>notas fiscais, títulos a receber, despesas, benefícios, folha, FGTS, DCTFWeb, certidões e rescisões</b>; use o botão de checklist nesses módulos para refletir os documentos na prestação de contas.</li><li>Marque os itens do checklist, anexe os arquivos, gere o <b>PDF/pacote</b> e registre o envio com comprovante.</li><li>Acompanhe Dashboard, KPIs, DRE, Calendário e Notificações; exporte relatórios e faça <b>backup JSON</b> periodicamente.</li></ol><h3>${icon('info')} Limitações da versão local (HTML)</h3><ul style="padding-left:18px"><li><b>Armazenamento local:</b> os dados ficam no IndexedDB deste navegador, neste computador. Limpar dados do navegador, usar janela anônima ou outro navegador/computador resulta em base vazia. Faça backups regulares em JSON.</li><li><b>Sem multiusuário:</b> não há sincronização entre usuários nem controle de concorrência.</li><li><b>Login local:</b> o acesso por perfil e empresa protege o uso compartilhado do computador, mas os dados ficam no navegador e podem ser lidos por meios técnicos. Para segurança real, use a versão com servidor (ver Configurações › Perfis e implantação).</li><li><b>Dependências externas (requerem internet no primeiro carregamento):</b> fonte Poppins (Google Fonts), Chart.js (gráficos), SheetJS (importação/exportação Excel), jsPDF + AutoTable (PDF), PDF-Lib (unificação de PDFs), JSZip (pacotes .zip) e Lucide (ícones), via cdn.jsdelivr.net. Sem conexão, o cadastro, checklists, cálculos e o backup JSON continuam funcionando; gráficos, Excel, PDF e ícones ficam indisponíveis.</li><li><b>Notificações:</b> exibidas somente com o aplicativo aberto.</li><li><b>Envio de documentos:</b> o sistema não envia e-mails nem acessa portais — gera mensagens para revisão e pacotes para envio manual.</li><li><b>Emissão fiscal:</b> apenas controle documental; emissão oficial requer integração com o emissor.</li><li><b>Capacidade:</b> o limite de armazenamento depende do navegador (normalmente centenas de MB a alguns GB). Arquivos grandes reduzem o espaço disponível.</li></ul><div id="stq" class="small muted"></div><button class="btn sm" id="pst">${icon('hard-drive')} Solicitar armazenamento persistente</button></div>`;
     if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { $('#stq', b).textContent = `Uso estimado: ${fmtNum(e.usage / 1048576, 1)} MB de ${fmtNum(e.quota / 1048576, 0)} MB disponíveis.`; });
     $('#pst', b).onclick = async () => { if (navigator.storage && navigator.storage.persist) { const ok = await navigator.storage.persist(); toast(ok ? 'Armazenamento persistente concedido pelo navegador.' : 'O navegador não concedeu armazenamento persistente.', ok ? 'ok' : 'warn'); } }; refreshIcons(b); return; }
   const cnt = STORES.filter(s => s !== 'log').map(s => `${s}: ${S[s].length}`).join(' · ');
@@ -2421,9 +2569,9 @@ V.backup = host => {
     $('#bkp', b).innerHTML = `<div class="tag ok">Backup válido</div><p class="small">Gerado em ${esc(new Date(d.exportadoEm).toLocaleString('pt-BR'))} · versão ${esc(d.versao)}<br>${Object.entries(d.stores).map(([s, a]) => `${s}: ${a.length}`).join(' · ')}${d.files ? ' · arquivos: ' + d.files.length : ' · sem arquivos'}</p><button class="btn d" id="bkgo">${icon('rotate-ccw')} Restaurar (substituir dados atuais)</button>`;
     refreshIcons(b);
     $('#bkgo', b).onclick = async () => { if (!await confirmDlg('Substituir TODOS os dados atuais pelo conteúdo do backup?', { danger: true, ok: 'Restaurar' })) return;
-      try { for (const s of STORES) { await DB.clear(s); if (d.stores[s]) await DB.bulk(s, d.stores[s]); } if (d.files) { await DB.clear('files'); for (const x of d.files) await DB.put('files', { id: x.id, nome: x.nome, tipo: x.tipo, ts: x.ts, blob: b64Blob(x.data, x.tipo), tam: 0 }); } await loadAll(); await audit('Restauração', 'backup', '', 'Backup restaurado: ' + f.name); toast('Backup restaurado com sucesso.', 'ok'); renderShell(); go('dashboard'); } catch (er) { console.error(er); toast('Falha na restauração: ' + esc(er.message), 'err', 8000); } };
+      try { for (const s of STORES) { await DB.clear(s); if (d.stores[s]) await DB.bulk(s, d.stores[s]); } if (d.files) { await DB.clear('files'); for (const x of d.files) await DB.put('files', { id: x.id, nome: x.nome, tipo: x.tipo, ts: x.ts, blob: b64Blob(x.data, x.tipo), tam: 0 }); } await loadAll(); await audit('Restauração', 'backup', '', 'Backup restaurado: ' + f.name); toast('Backup restaurado com sucesso. Entre novamente.', 'ok'); sair(); } catch (er) { console.error(er); toast('Falha na restauração: ' + esc(er.message), 'err', 8000); } };
   };
-  $('#bkdel', b).onclick = async () => { const t = await promptDlg('Digite APAGAR para confirmar a exclusão de todos os dados locais:', { multiline: false, title: 'Apagar base local' }); if (t !== 'APAGAR') return t !== null && toast('Confirmação incorreta.', 'warn'); for (const s of STORES.concat(['files'])) await DB.clear(s); await loadAll(); toast('Base local apagada.', 'ok'); renderShell(); go('dashboard'); };
+  $('#bkdel', b).onclick = async () => { const t = await promptDlg('Digite APAGAR para confirmar a exclusão de todos os dados locais:', { multiline: false, title: 'Apagar base local' }); if (t !== 'APAGAR') return t !== null && toast('Confirmação incorreta.', 'warn'); for (const s of STORES.concat(['files'])) await DB.clear(s); await loadAll(); toast('Base local apagada.', 'ok'); sair(); };
 };
 const blobB64 = blob => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1] || ''); fr.readAsDataURL(blob); });
 const b64Blob = (b64, type) => { const bin = atob(b64 || ''); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: type || 'application/octet-stream' }); };
@@ -2471,11 +2619,15 @@ let CUR_PATH = '';
 function go(path) { CUR_PATH = path; try { history.pushState(null, '', '#/' + path); } catch (e) { } route(path); document.body.classList.remove('mob-open'); }
 function route(path) {
   const h = (typeof path === 'string' ? path : (location.hash.replace(/^#\/?/, '') || CUR_PATH)) || 'dashboard'; CUR_PATH = h; const [r, q] = h.split('?');
-  UI.route = (V[r] ? r : 'dashboard'); UI.qs = Object.fromEntries(new URLSearchParams(q || ''));
+  if (!SESS.perfil) return;
+  UI.route = (V[r] ? r : 'dashboard');
+  if (!can(UI.route)) { UI.qs = {}; $('#view').innerHTML = `<div class="empty card">${icon('lock')}<b>Acesso restrito.</b><br>Este módulo não está liberado para o perfil ${esc(PERFIS[SESS.perfil])}. Solicite à Gerência.</div>`; $('#pgTitle').textContent = TITLES[UI.route] || ''; refreshIcons($('#view')); return; }
+  UI.qs = Object.fromEntries(new URLSearchParams(q || ''));
   if (UI.qs.comp && UI.qs.comp !== UI.comp) { UI.comp = UI.qs.comp; PREF.set('comp', UI.comp); renderShell(); }
   PREF.set('route', h); render();
 }
 function render() {
+  if (!SESS.perfil) return;
   UI.charts.forEach(c => { try { c.destroy(); } catch (e) { } }); UI.charts = [];
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === UI.route));
   $('#pgTitle').textContent = TITLES[UI.route] || '';
@@ -2497,9 +2649,12 @@ function renderShell() {
   $('#brandLogo').innerHTML = e && e.logo ? `<img src="${e.logo}" alt="">` : '360°';
   $('#brandLogo').style.background = e && !e.logo ? e.cor : '';
   $('#brandSub').textContent = e ? (e.nomeFantasia || e.razaoSocial).toUpperCase() : APP.sub;
-  $('#selEmp').innerHTML = optList([{ v: '', l: 'Grupo — visão consolidada' }].concat(S.empresas.map(x => ({ v: x.id, l: x.nomeFantasia || x.razaoSocial }))), UI.empresa);
+  const ve = visEmpresas(); const lblC = SESS.escopo === 'Corin' ? 'Corin — consolidado' : SESS.escopo === 'Gradual' ? 'Gradual — consolidado' : 'Grupo — visão consolidada';
+  $('#selEmp').innerHTML = optList((ve.length === 1 && UI.allowed ? [] : [{ v: '', l: lblC }]).concat(ve.map(x => ({ v: x.id, l: x.nomeFantasia || x.razaoSocial }))), UI.empresa);
+  $('#userBox').innerHTML = SESS.perfil ? `<span class="tag ${isGer() ? 'g' : 'nv'}" title="Perfil e empresa">${icon(isGer() ? 'shield-check' : 'user')} ${PERFIS[SESS.perfil]} · ${esc(ESCOPOS[SESS.escopo])}</span>` : '';
   $('#selComp').innerHTML = optList(compOptions(), UI.comp);
-  $('#nav').innerHTML = NAV.map((n, i) => n.length === 1 ? `<div class="grp">${n[0]}</div>` : `<a href="#/${n[0]}" data-r="${n[0]}" title="${n[1]}"><span class="n">${pad(NAV.slice(0, i).filter(x => x.length > 1).length + 1)}</span>${icon(n[2])}<span>${n[1]}</span>${n[0] === 'notificacoes' ? '<b class="bd" id="navBadge" style="display:none"></b>' : ''}</a>`).join('');
+  const navV = NAV.filter((n, i) => { if (n.length > 1) return can(n[0]); for (let j = i + 1; j < NAV.length && NAV[j].length > 1; j++) if (can(NAV[j][0])) return true; return false; });
+  $('#nav').innerHTML = navV.map((n, i) => n.length === 1 ? `<div class="grp">${n[0]}</div>` : `<a href="#/${n[0]}" data-r="${n[0]}" title="${n[1]}"><span class="n">${pad(NAV.filter(x => x.length > 1).indexOf(n) + 1)}</span>${icon(n[2])}<span>${n[1]}</span>${n[0] === 'notificacoes' ? '<b class="bd" id="navBadge" style="display:none"></b>' : ''}</a>`).join('');
   refreshIcons($('#side')); refreshIcons($('#top')); updateBadge();
 }
 function updateBadge() { const n = notificacoes().filter(x => !x.lida).length; const b = $('#navBadge'), t = $('#bellBadge'); [b, t].forEach(x => { if (!x) return; x.textContent = n > 99 ? '99+' : n; x.style.display = n ? '' : 'none'; }); }
@@ -2510,7 +2665,7 @@ function globalSearch(q) {
   const box = $('#gres'); q = norm(q).trim(); if (q.length < 2) { box.style.display = 'none'; return; }
   const out = []; const add = (ic, t, s, href) => out.length < 40 && out.push(`<a href="#/${href}">${icon(ic)} <b>${esc(t)}</b><br><small>${esc(s)}</small></a>`);
   S.contratos.filter(c => norm([c.nome, c.codigo, c.cnpj, c.administradora, c.sindico, c.emailsEnvio].join(' ')).includes(q)).forEach(c => add('file-signature', c.nome, 'Contrato · ' + (empNome(c.empresaId) || 'sem empresa') + (c.administradora ? ' · ' + c.administradora : ''), 'contratos?id=' + c.id));
-  S.empresas.filter(e => norm(e.razaoSocial + ' ' + e.nomeFantasia + ' ' + e.cnpj).includes(q)).forEach(e => add('building-2', e.razaoSocial, 'Empresa', 'empresas'));
+  visEmpresas().filter(e => norm(e.razaoSocial + ' ' + e.nomeFantasia + ' ' + e.cnpj).includes(q)).forEach(e => add('building-2', e.razaoSocial, 'Empresa', 'empresas'));
   S.notas.filter(n => norm(n.numero + ' ' + ctNome(n.contratoId)).includes(q)).forEach(n => add('file-text', 'NF ' + (n.numero || 's/nº') + ' · ' + ctNome(n.contratoId), fmtComp(n.comp) + ' · ' + fmtBRL(n.valorBruto) + ' · ' + n.status, 'notas?id=' + n.id));
   S.receber.filter(r => norm(r.nf + ' ' + r.boleto + ' ' + ctNome(r.contratoId)).includes(q)).forEach(r => add('hand-coins', 'A receber · ' + ctNome(r.contratoId), fmtComp(r.comp) + ' · ' + fmtBRL(CALC.rec(r).liquido) + ' · ' + CALC.rec(r).st, 'receber?id=' + r.id));
   S.pagar.filter(p => norm(p.fornecedor + ' ' + p.descricao + ' ' + p.numDoc).includes(q)).forEach(p => add('receipt', 'A pagar · ' + p.fornecedor, p.categoria + ' · ' + fmtComp(p.comp) + ' · ' + fmtBRL(p.valor), 'pagar?id=' + p.id));
@@ -2528,7 +2683,6 @@ async function init() {
   try { await loadAll(); } catch (e) { console.error(e); DB.useMemory(); for (const s of STORES) S[s] = []; await loadAll(); }
   if (DB.mem) { const bn = $('#memBanner'); bn.style.display = ''; }
   if (UI.empresa && !emp(UI.empresa)) UI.empresa = '';
-  renderShell();
   const miss = ['Chart', 'XLSX', 'jspdf', 'PDFLib', 'lucide', 'JSZip'].filter(n => !libOk(n));
   if (miss.length) toast('Bibliotecas externas indisponíveis (sem internet?): ' + miss.join(', ') + '. Cadastros, checklists, cálculos e backup continuam funcionando.', 'warn', 9000);
   $('#selEmp').onchange = e => setEmpresa(e.target.value);
@@ -2545,8 +2699,11 @@ async function init() {
   window.addEventListener('popstate', () => route());
   document.addEventListener('click', e => { const a = e.target.closest('a[href^="#/"]'); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault(); go(a.getAttribute('href').slice(2)); }, true);
   window.addEventListener('beforeunload', () => { });
-  route(location.hash.replace(/^#\/?/, '') || PREF.get('route', 'dashboard'));
-  const crit = notificacoes().filter(n => !n.lida && n.nivel === 'err').length; if (crit) setTimeout(() => toast(`${crit} alerta(s) crítico(s) na Central de Notificações.`, 'err', 6000), 600);
+  sessLoad();
+  if (SESS.perfil) iniciarSessao(); else telaLogin(iniciarSessao);
+  ['click', 'keydown'].forEach(ev => document.addEventListener(ev, toque, { passive: true }));
+  setInterval(() => { if (SESS.perfil && Date.now() - SESS.ts > acesso().inatividade * 60000) sair('inatividade'); }, 30000);
+  $('#logoutBtn').onclick = () => sair();
   setInterval(updateBadge, 60000);
   markSaved();
 }

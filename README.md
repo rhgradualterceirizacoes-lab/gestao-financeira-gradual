@@ -4,9 +4,25 @@ Sistema web de gestão financeira, contratual, fiscal, trabalhista e de **presta
 
 Arquivo único (`index.html`), executado no navegador, sem instalação.
 
+## Acesso (login)
+
+Ao abrir, o sistema pede:
+
+- **Empresa:** Gradual, Corin (Vigilância e Apoio) ou Gradual e Corin (visão consolidada).
+- **Perfil:** **Gerência** ou **Administrativo**.
+- **Senha.**
+
+No **primeiro acesso**, define-se a senha da Gerência. Em **Configurações › Acesso e senhas**, somente a Gerência:
+
+- cadastra, troca ou bloqueia a senha do Administrativo;
+- escolhe quais empresas e módulos o Administrativo pode acessar, e se ele pode excluir registros;
+- define o tempo de inatividade para encerrar a sessão.
+
+As senhas são guardadas apenas como hash com salt. Os acessos (entrada e saída) ficam no registro de alterações. Este é um controle de acesso local para uso compartilhado do computador: os dados continuam no navegador e não substituem a autenticação em servidor.
+
 ## Como usar
 
-1. Baixe o `index.html` e abra-o diretamente no **Chrome** ou **Edge** (duplo clique).
+1. Baixe o `index.html` e abra-o diretamente no **Chrome** ou **Edge** (duplo clique), ou use o site do GitHub Pages. Entre como Gerência.
 2. Em **Configurações › Importação**, envie a planilha `.xlsx`. Revise a prévia (nomes semelhantes, uniões, empresa de cada contrato, inconsistências) e confirme.
 3. Em **Clientes e Contratos › Conferência**, atribua a empresa a cada contrato e confirme nomes semelhantes como distintos ou unifique.
 4. Complete o cadastro dos contratos (CNPJ, valor mensal, dias de faturamento e vencimento, prazos) e ajuste **Regras e checklist** de cada cliente.
@@ -32,7 +48,7 @@ Dashboard Executivo · Empresas · Clientes e Contratos · Contas a Receber · C
 
 - Os dados ficam no **IndexedDB do navegador**, no computador em uso. Limpar dados do navegador, usar janela anônima ou outro computador resulta em base vazia. Faça backups.
 - Na pré-visualização de apps ou em navegadores que bloqueiam armazenamento, o sistema funciona **só em memória** (aviso em vermelho), e os dados se perdem ao fechar.
-- Não há autenticação, permissões nem uso multiusuário.
+- O login é local (por navegador). Não há sincronização entre usuários nem acesso simultâneo pela rede.
 - O sistema **não envia** e-mails nem acessa portais. Ele gera mensagens para revisão e pacotes para envio manual.
 - A emissão fiscal oficial exige integração com o emissor de NFS-e. Esta versão faz apenas o controle documental.
 - Notificações aparecem somente com o sistema aberto.

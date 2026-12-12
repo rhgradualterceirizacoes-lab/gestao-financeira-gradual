@@ -14,11 +14,15 @@ let CUR_PATH = '';
 function go(path) { CUR_PATH = path; try { history.pushState(null, '', '#/' + path); } catch (e) { } route(path); document.body.classList.remove('mob-open'); }
 function route(path) {
   const h = (typeof path === 'string' ? path : (location.hash.replace(/^#\/?/, '') || CUR_PATH)) || 'dashboard'; CUR_PATH = h; const [r, q] = h.split('?');
-  UI.route = (V[r] ? r : 'dashboard'); UI.qs = Object.fromEntries(new URLSearchParams(q || ''));
+  if (!SESS.perfil) return;
+  UI.route = (V[r] ? r : 'dashboard');
+  if (!can(UI.route)) { UI.qs = {}; $('#view').innerHTML = `<div class="empty card">${icon('lock')}<b>Acesso restrito.</b><br>Este módulo não está liberado para o perfil ${esc(PERFIS[SESS.perfil])}. Solicite à Gerência.</div>`; $('#pgTitle').textContent = TITLES[UI.route] || ''; refreshIcons($('#view')); return; }
+  UI.qs = Object.fromEntries(new URLSearchParams(q || ''));
   if (UI.qs.comp && UI.qs.comp !== UI.comp) { UI.comp = UI.qs.comp; PREF.set('comp', UI.comp); renderShell(); }
   PREF.set('route', h); render();
 }
 function render() {
+  if (!SESS.perfil) return;
   UI.charts.forEach(c => { try { c.destroy(); } catch (e) { } }); UI.charts = [];
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === UI.route));
   $('#pgTitle').textContent = TITLES[UI.route] || '';
@@ -40,9 +44,12 @@ function renderShell() {
   $('#brandLogo').innerHTML = e && e.logo ? `<img src="${e.logo}" alt="">` : '360°';
   $('#brandLogo').style.background = e && !e.logo ? e.cor : '';
   $('#brandSub').textContent = e ? (e.nomeFantasia || e.razaoSocial).toUpperCase() : APP.sub;
-  $('#selEmp').innerHTML = optList([{ v: '', l: 'Grupo — visão consolidada' }].concat(S.empresas.map(x => ({ v: x.id, l: x.nomeFantasia || x.razaoSocial }))), UI.empresa);
+  const ve = visEmpresas(); const lblC = SESS.escopo === 'Corin' ? 'Corin — consolidado' : SESS.escopo === 'Gradual' ? 'Gradual — consolidado' : 'Grupo — visão consolidada';
+  $('#selEmp').innerHTML = optList((ve.length === 1 && UI.allowed ? [] : [{ v: '', l: lblC }]).concat(ve.map(x => ({ v: x.id, l: x.nomeFantasia || x.razaoSocial }))), UI.empresa);
+  $('#userBox').innerHTML = SESS.perfil ? `<span class="tag ${isGer() ? 'g' : 'nv'}" title="Perfil e empresa">${icon(isGer() ? 'shield-check' : 'user')} ${PERFIS[SESS.perfil]} · ${esc(ESCOPOS[SESS.escopo])}</span>` : '';
   $('#selComp').innerHTML = optList(compOptions(), UI.comp);
-  $('#nav').innerHTML = NAV.map((n, i) => n.length === 1 ? `<div class="grp">${n[0]}</div>` : `<a href="#/${n[0]}" data-r="${n[0]}" title="${n[1]}"><span class="n">${pad(NAV.slice(0, i).filter(x => x.length > 1).length + 1)}</span>${icon(n[2])}<span>${n[1]}</span>${n[0] === 'notificacoes' ? '<b class="bd" id="navBadge" style="display:none"></b>' : ''}</a>`).join('');
+  const navV = NAV.filter((n, i) => { if (n.length > 1) return can(n[0]); for (let j = i + 1; j < NAV.length && NAV[j].length > 1; j++) if (can(NAV[j][0])) return true; return false; });
+  $('#nav').innerHTML = navV.map((n, i) => n.length === 1 ? `<div class="grp">${n[0]}</div>` : `<a href="#/${n[0]}" data-r="${n[0]}" title="${n[1]}"><span class="n">${pad(NAV.filter(x => x.length > 1).indexOf(n) + 1)}</span>${icon(n[2])}<span>${n[1]}</span>${n[0] === 'notificacoes' ? '<b class="bd" id="navBadge" style="display:none"></b>' : ''}</a>`).join('');
   refreshIcons($('#side')); refreshIcons($('#top')); updateBadge();
 }
 function updateBadge() { const n = notificacoes().filter(x => !x.lida).length; const b = $('#navBadge'), t = $('#bellBadge'); [b, t].forEach(x => { if (!x) return; x.textContent = n > 99 ? '99+' : n; x.style.display = n ? '' : 'none'; }); }
@@ -53,7 +60,7 @@ function globalSearch(q) {
   const box = $('#gres'); q = norm(q).trim(); if (q.length < 2) { box.style.display = 'none'; return; }
   const out = []; const add = (ic, t, s, href) => out.length < 40 && out.push(`<a href="#/${href}">${icon(ic)} <b>${esc(t)}</b><br><small>${esc(s)}</small></a>`);
   S.contratos.filter(c => norm([c.nome, c.codigo, c.cnpj, c.administradora, c.sindico, c.emailsEnvio].join(' ')).includes(q)).forEach(c => add('file-signature', c.nome, 'Contrato · ' + (empNome(c.empresaId) || 'sem empresa') + (c.administradora ? ' · ' + c.administradora : ''), 'contratos?id=' + c.id));
-  S.empresas.filter(e => norm(e.razaoSocial + ' ' + e.nomeFantasia + ' ' + e.cnpj).includes(q)).forEach(e => add('building-2', e.razaoSocial, 'Empresa', 'empresas'));
+  visEmpresas().filter(e => norm(e.razaoSocial + ' ' + e.nomeFantasia + ' ' + e.cnpj).includes(q)).forEach(e => add('building-2', e.razaoSocial, 'Empresa', 'empresas'));
   S.notas.filter(n => norm(n.numero + ' ' + ctNome(n.contratoId)).includes(q)).forEach(n => add('file-text', 'NF ' + (n.numero || 's/nº') + ' · ' + ctNome(n.contratoId), fmtComp(n.comp) + ' · ' + fmtBRL(n.valorBruto) + ' · ' + n.status, 'notas?id=' + n.id));
   S.receber.filter(r => norm(r.nf + ' ' + r.boleto + ' ' + ctNome(r.contratoId)).includes(q)).forEach(r => add('hand-coins', 'A receber · ' + ctNome(r.contratoId), fmtComp(r.comp) + ' · ' + fmtBRL(CALC.rec(r).liquido) + ' · ' + CALC.rec(r).st, 'receber?id=' + r.id));
   S.pagar.filter(p => norm(p.fornecedor + ' ' + p.descricao + ' ' + p.numDoc).includes(q)).forEach(p => add('receipt', 'A pagar · ' + p.fornecedor, p.categoria + ' · ' + fmtComp(p.comp) + ' · ' + fmtBRL(p.valor), 'pagar?id=' + p.id));
@@ -71,7 +78,6 @@ async function init() {
   try { await loadAll(); } catch (e) { console.error(e); DB.useMemory(); for (const s of STORES) S[s] = []; await loadAll(); }
   if (DB.mem) { const bn = $('#memBanner'); bn.style.display = ''; }
   if (UI.empresa && !emp(UI.empresa)) UI.empresa = '';
-  renderShell();
   const miss = ['Chart', 'XLSX', 'jspdf', 'PDFLib', 'lucide', 'JSZip'].filter(n => !libOk(n));
   if (miss.length) toast('Bibliotecas externas indisponíveis (sem internet?): ' + miss.join(', ') + '. Cadastros, checklists, cálculos e backup continuam funcionando.', 'warn', 9000);
   $('#selEmp').onchange = e => setEmpresa(e.target.value);
@@ -88,8 +94,11 @@ async function init() {
   window.addEventListener('popstate', () => route());
   document.addEventListener('click', e => { const a = e.target.closest('a[href^="#/"]'); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault(); go(a.getAttribute('href').slice(2)); }, true);
   window.addEventListener('beforeunload', () => { });
-  route(location.hash.replace(/^#\/?/, '') || PREF.get('route', 'dashboard'));
-  const crit = notificacoes().filter(n => !n.lida && n.nivel === 'err').length; if (crit) setTimeout(() => toast(`${crit} alerta(s) crítico(s) na Central de Notificações.`, 'err', 6000), 600);
+  sessLoad();
+  if (SESS.perfil) iniciarSessao(); else telaLogin(iniciarSessao);
+  ['click', 'keydown'].forEach(ev => document.addEventListener(ev, toque, { passive: true }));
+  setInterval(() => { if (SESS.perfil && Date.now() - SESS.ts > acesso().inatividade * 60000) sair('inatividade'); }, 30000);
+  $('#logoutBtn').onclick = () => sair();
   setInterval(updateBadge, 60000);
   markSaved();
 }

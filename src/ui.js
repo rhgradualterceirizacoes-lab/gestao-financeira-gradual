@@ -29,8 +29,8 @@ function promptDlg(msg, { title = 'Informe', req = true, def = '', multiline = t
 }
 /* ---------- Formulários ---------- */
 const optList = (opts, cur) => (typeof opts === 'function' ? opts() : opts).map(o => { const v = typeof o === 'object' ? o.v : o, l = typeof o === 'object' ? o.l : o; return `<option value="${esc(v)}" ${String(cur ?? '') === String(v) ? 'selected' : ''}>${esc(l)}</option>`; }).join('');
-const empOpts = (blank = '— Não atribuída —') => [{ v: '', l: blank }].concat(S.empresas.map(e => ({ v: e.id, l: e.nomeFantasia || e.razaoSocial })));
-const ctOpts = (blank = '— Selecione —', all = false) => [{ v: '', l: blank }].concat(S.contratos.filter(c => all || !c.arquivado).filter(c => !UI.empresa || c.empresaId === UI.empresa || all).sort((a, b) => a.nome.localeCompare(b.nome)).map(c => ({ v: c.id, l: c.nome + (c.codigo ? ' (' + c.codigo + ')' : '') })));
+const empOpts = (blank = '— Não atribuída —') => (UI.allowed ? [] : [{ v: '', l: blank }]).concat(visEmpresas().map(e => ({ v: e.id, l: e.nomeFantasia || e.razaoSocial })));
+const ctOpts = (blank = '— Selecione —', all = false) => [{ v: '', l: blank }].concat(S.contratos.filter(c => all || !c.arquivado).filter(c => (all && !UI.allowed) || empOk(c.empresaId)).sort((a, b) => a.nome.localeCompare(b.nome)).map(c => ({ v: c.id, l: c.nome + (c.codigo ? ' (' + c.codigo + ')' : '') })));
 function fieldHTML(f, v) {
   if (f.t === 'sec') return `<div class="sec">${esc(f.l)}</div>`;
   const id = 'f_' + f.k, rq = f.req ? ' <span class="rq">*</span>' : '';
@@ -127,7 +127,7 @@ function renderTable(host, cfgT) {
 function headerInfo(extra = {}) {
   const e = UI.empresa ? emp(UI.empresa) : null;
   return {
-    empresa: e ? (e.razaoSocial || e.nomeFantasia) : 'Grupo Gradual & Corin — Visão consolidada',
+    empresa: e ? (e.razaoSocial || e.nomeFantasia) : (typeof SESS !== 'undefined' && SESS.escopo === 'Corin' ? 'Corin — visão consolidada' : typeof SESS !== 'undefined' && SESS.escopo === 'Gradual' ? 'Gradual — visão consolidada' : 'Grupo Gradual & Corin — Visão consolidada'),
     cnpj: e && e.cnpj ? e.cnpj : '', logo: e && e.logo ? e.logo : '',
     periodo: extra.periodo || (UI.comp && UI.comp !== '*' ? fmtCompL(UI.comp) : 'Todas as competências'),
     emissao: new Date().toLocaleString('pt-BR'), filtros: extra.filtros || ''

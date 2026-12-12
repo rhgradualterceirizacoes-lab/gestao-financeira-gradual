@@ -4,7 +4,7 @@ const CAT_PAGAR = ['Salários', 'Vale-alimentação', 'Vale-transporte', 'Cesta 
 const TIPOS_BENEF = ['VA', 'Cesta básica', 'VT', 'Ticket', 'VEM'];
 const TIPOS_CERT = ['FGTS (CRF)', 'Federal (CND)', 'Trabalhista (CNDT)', 'Municipal', 'Estadual', 'Outra'];
 const DOC_ST = ['Pendente', 'Concluído', 'Não aplicável'];
-const fEmp = { k: 'empresaId', l: 'Empresa', t: 'empresa', w: 'w4', def: () => UI.empresa };
+const fEmp = { k: 'empresaId', l: 'Empresa', t: 'empresa', w: 'w4', def: empDef };
 const fCt = (req = true) => ({ k: 'contratoId', l: 'Contrato / posto', t: 'contrato', w: 'w4', req });
 const fComp = { k: 'comp', l: 'Competência', t: 'month', w: 'w3', req: true, def: () => (UI.comp && /^\d{4}-\d{2}$/.test(UI.comp) ? UI.comp : curComp()) };
 const ctCol = { k: 'contratoId', l: 'Cliente / posto', f: r => esc(ctNome(r.contratoId) || '—'), v: r => ctNome(r.contratoId), x: r => ctNome(r.contratoId) };
@@ -155,7 +155,7 @@ const MODS = {
   },
   dctf: {
     titulo: 'DCTFWeb e INSS', store: 'dctf', icon: 'landmark', novo: 'Nova competência DCTFWeb',
-    fields: [{ k: 'empresaId', l: 'Empresa responsável', t: 'empresa', req: true, w: 'w4', def: () => UI.empresa }, fComp, { k: 'prazo', l: 'Prazo', t: 'date', w: 'w3' }, { k: 'valor', l: 'Valor', t: 'money', min: 0, w: 'w2' },
+    fields: [{ k: 'empresaId', l: 'Empresa responsável', t: 'empresa', req: true, w: 'w4', def: empDef }, fComp, { k: 'prazo', l: 'Prazo', t: 'date', w: 'w3' }, { k: 'valor', l: 'Valor', t: 'money', min: 0, w: 'w2' },
       { k: 'declaracao', l: 'Declaração completa', t: 'select', opts: DOC_ST, w: 'w3' }, { k: 'recibo', l: 'Recibo de transmissão', t: 'select', opts: DOC_ST, w: 'w3' }, { k: 'resumoCreditos', l: 'Resumo de créditos', t: 'select', opts: DOC_ST, w: 'w3' }, { k: 'resumoDebitos', l: 'Resumo de débitos', t: 'select', opts: DOC_ST, w: 'w3' },
       { k: 'guia', l: 'Guia de pagamento (DARF)', t: 'select', opts: DOC_ST, w: 'w3' }, { k: 'comprovante', l: 'Comprovante de pagamento', t: 'select', opts: DOC_ST, w: 'w3' }, { k: 'dataTransmissao', l: 'Data de transmissão', t: 'date', w: 'w3' }, { k: 'dataPagamento', l: 'Data de pagamento', t: 'date', w: 'w3' },
       { k: 'status', l: 'Status', t: 'select', opts: STATUS8, def: 'Não iniciado', w: 'w3' }, { k: 'obs', l: 'Observações', t: 'textarea', w: 'w9' }],
@@ -167,7 +167,7 @@ const MODS = {
   },
   certidoes: {
     titulo: 'Certidões', store: 'certidoes', icon: 'shield-check', noComp: true, novo: 'Nova certidão',
-    fields: [{ k: 'empresaId', l: 'Empresa', t: 'empresa', req: true, w: 'w4', def: () => UI.empresa }, { k: 'tipo', l: 'Tipo de certidão', t: 'select', opts: TIPOS_CERT, req: true, w: 'w4' }, { k: 'numero', l: 'Número / código de controle', w: 'w4' },
+    fields: [{ k: 'empresaId', l: 'Empresa', t: 'empresa', req: true, w: 'w4', def: empDef }, { k: 'tipo', l: 'Tipo de certidão', t: 'select', opts: TIPOS_CERT, req: true, w: 'w4' }, { k: 'numero', l: 'Número / código de controle', w: 'w4' },
       { k: 'emissao', l: 'Data de emissão', t: 'date', w: 'w4' }, { k: 'validade', l: 'Data de validade', t: 'date', req: true, w: 'w4', valid: (v, o) => o.emissao && v && v < o.emissao ? 'Validade anterior à emissão.' : '' }, { k: 'resp', l: 'Responsável', t: 'resp', w: 'w4' }, { k: 'obs', l: 'Observações', t: 'textarea', w: 'w12' }],
     cols: [empCol, { k: 'tipo', l: 'Certidão', f: r => `<b>${esc(r.tipo)}</b>` }, { k: 'numero', l: 'Número' }, dCol('emissao', 'Emissão'), dCol('validade', 'Validade'), { k: 'dias', l: 'Dias restantes', num: true, f: r => { const c = CALC.cert(r); return c.dias === null ? '—' : `<b style="color:${c.dias < 0 ? 'var(--err)' : c.dias <= 15 ? '#c08a00' : 'inherit'}">${c.dias}</b>`; }, v: r => CALC.cert(r).dias, x: r => CALC.cert(r).dias }, { k: 'vinc', l: 'Contratos vinculados', f: r => r.contratos && r.contratos.length ? `${r.contratos.length} contrato(s)` : '<span class="muted">Todos da empresa</span>', x: r => (r.contratos || []).map(ctNome).join('; ') || 'Todos da empresa' }, { k: 'arq', l: 'Arquivo', f: r => r.anexos && r.anexos.length ? icon('paperclip') : '—' }, { k: 'resp', l: 'Resp.' }, stCol('st', 'Status', r => CALC.cert(r).st)],
     filtros: [{ k: 'st', l: 'Status', opts: ['Válida', 'Próxima do vencimento', 'Vencida'], get: r => CALC.cert(r).st }, { k: 'tipo', l: 'Tipo', opts: TIPOS_CERT, get: r => r.tipo }],
@@ -210,7 +210,7 @@ function camposPendentes(c) {
 function crudView(key, host, opt = {}) {
   const M = MODS[key];
   const F = UI.f[key] = UI.f[key] || {};
-  const base = () => S[M.store].filter(r => (M.store === 'certidoes' || M.store === 'dctf' ? (!UI.empresa || r.empresaId === UI.empresa) : matchEmp(r))).filter(r => M.noComp || matchComp(r)).filter(r => !opt.filter || opt.filter(r));
+  const base = () => S[M.store].filter(r => (M.store === 'certidoes' || M.store === 'dctf' ? empOk(r.empresaId) : matchEmp(r))).filter(r => M.noComp || matchComp(r)).filter(r => !opt.filter || opt.filter(r));
   const filtrar = () => {
     let rows = base();
     if (F.ct) rows = rows.filter(r => r.contratoId === F.ct || (r.rateio || []).some(x => x.contratoId === F.ct) || (key === 'contratos' && r.id === F.ct));
@@ -228,7 +228,7 @@ function crudView(key, host, opt = {}) {
     const rows = filtrar();
     if (M.kpis && !opt.hideKpis) { $('#ck_kpis', host).innerHTML = M.kpis(rows).map(([l, v, ic, c]) => `<div class="kpi" style="--c:${c}"><div class="l">${icon(ic)} ${l}</div><div class="v">${v}</div></div>`).join(''); refreshIcons($('#ck_kpis', host)); }
     renderTable($('#ck_tbl', host), { id: 'tb_' + key, rows, cols: M.cols, foot: M.foot, select: true, defSort: M.defSort,
-      actions: r => (M.actions ? M.actions(r) : '') + `<button class="btn sm" data-act="__edit" title="Editar">${icon('pencil')}</button><button class="btn sm d" data-act="__del" title="Excluir">${icon('trash-2')}</button>`,
+      actions: r => (M.actions ? M.actions(r) : '') + `<button class="btn sm" data-act="__edit" title="Editar">${icon('pencil')}</button>${can('excluir') ? `<button class="btn sm d" data-act="__del" title="Excluir">${icon('trash-2')}</button>` : ''}`,
       onSel: sel => drawBatch(sel), bind: h => h.addEventListener('click', async e => { const b = e.target.closest('[data-act]'); if (!b) return; const id = b.closest('tr').dataset.id; const r = S[M.store].find(x => x.id === id); if (!r) return; const a = b.dataset.act;
         if (a === '__edit') editRec(key, r); else if (a === '__del') { if (await confirmDlg('Excluir este registro? Esta ação não pode ser desfeita (os anexos permanecem na Central de Documentos).', { danger: true, ok: 'Excluir' })) { await removeRec(M.store, id); toast('Registro excluído.', 'ok'); render(); } } else M.onAct && M.onAct(a, r); }) });
     drawBatch(TABLES['tb_' + key].sel);
@@ -236,11 +236,11 @@ function crudView(key, host, opt = {}) {
   const drawBatch = sel => {
     const el = $('#ck_batch', host); if (!sel || !sel.size) { el.innerHTML = ''; return; }
     const stOpts = (M.fields.find(f => f.k === 'status') || {}).opts;
-    el.innerHTML = `<span class="row"><span class="tag info">${sel.size} selecionado(s)</span>${stOpts ? `<select id="bst"><option value="">Alterar status…</option>${optList(stOpts)}</select>` : ''}${(M.batch || []).map((b, i) => `<button class="btn sm" data-bb="${i}">${esc(b.l)}</button>`).join('')}<button class="btn sm d" id="bdel">${icon('trash-2')} Excluir</button></span>`;
+    el.innerHTML = `<span class="row"><span class="tag info">${sel.size} selecionado(s)</span>${stOpts ? `<select id="bst"><option value="">Alterar status…</option>${optList(stOpts)}</select>` : ''}${(M.batch || []).map((b, i) => `<button class="btn sm" data-bb="${i}">${esc(b.l)}</button>`).join('')}${can('excluir') ? `<button class="btn sm d" id="bdel">${icon('trash-2')} Excluir</button>` : ''}</span>`;
     refreshIcons(el);
     const bs = $('#bst', el); if (bs) bs.onchange = async () => { if (!bs.value) return; if (!await confirmDlg(`Alterar o status de ${sel.size} registro(s) para "${bs.value}"?`)) return; const arr = [...sel].map(id => S[M.store].find(x => x.id === id)).filter(Boolean); arr.forEach(r => r.status = bs.value); await saveMany(M.store, arr, `Status em lote → ${bs.value} (${arr.length})`); sel.clear(); toast('Status atualizado.', 'ok'); render(); };
     $$('[data-bb]', el).forEach(b => b.onclick = () => M.batch[+b.dataset.bb].fn([...sel]));
-    $('#bdel', el).onclick = async () => { if (!await confirmDlg(`Excluir ${sel.size} registro(s)?`, { danger: true, ok: 'Excluir' })) return; for (const id of [...sel]) await removeRec(M.store, id); sel.clear(); toast('Registros excluídos.', 'ok'); render(); };
+    if ($('#bdel', el)) $('#bdel', el).onclick = async () => { if (!await confirmDlg(`Excluir ${sel.size} registro(s)?`, { danger: true, ok: 'Excluir' })) return; for (const id of [...sel]) await removeRec(M.store, id); sel.clear(); toast('Registros excluídos.', 'ok'); render(); };
   };
   $('#ck_q', host).oninput = debounce(e => { F.q = e.target.value; UI.page['tb_' + key] = 1; draw(); });
   const cs = $('#ck_ct', host); if (cs) cs.onchange = e => { F.ct = e.target.value; UI.page['tb_' + key] = 1; draw(); };
