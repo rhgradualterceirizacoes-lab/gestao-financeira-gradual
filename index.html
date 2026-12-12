@@ -174,6 +174,14 @@ tr.na td.act,tr.na td:first-child{opacity:1}
 .emp-logo{width:56px;height:56px;border-radius:12px;background:var(--card-2);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;font-weight:700;color:#fff}
 .emp-logo img{width:100%;height:100%;object-fit:contain;background:#fff}
 #mobtog{display:none}
+.brand-imgs{display:none}
+#side .brand.has-logo{flex-direction:column;align-items:stretch;gap:6px}
+#side .brand.has-logo .logo,#side .brand.has-logo .brand-txt{display:none}
+#side .brand.has-logo .brand-imgs{display:flex;gap:6px;align-items:center;justify-content:center}
+.brand-imgs img{max-height:46px;max-width:100%;flex:1 1 0;min-width:0;object-fit:contain;background:#fff;border-radius:8px;padding:4px}
+body.collapsed #side .brand.has-logo .logo{display:grid}
+.lg-logos{display:flex;gap:6px;align-items:center;justify-content:center;height:46px;width:100%}
+.lg-logos img{max-height:46px;max-width:100%;flex:1 1 0;min-width:0;object-fit:contain}
 #login{position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;background:linear-gradient(135deg,#0f2140 0%,#13284b 55%,#0e7c4a 140%)}
 .lg-box{background:var(--card);color:var(--text);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.35);width:min(460px,100%);padding:26px 26px 18px}
 .lg-brand{display:flex;gap:12px;align-items:center;margin-bottom:18px}.lg-brand .logo{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,var(--verde-2),var(--verde));color:#fff;display:grid;place-items:center;font-weight:700}
@@ -227,7 +235,7 @@ tr.na td.act,tr.na td:first-child{opacity:1}
 <body>
 <div id="app">
   <aside id="side">
-    <div class="brand"><div class="logo" id="brandLogo">360°</div><div><b>GESTÃO FINANCEIRA 360°</b><small id="brandSub">GRADUAL &amp; CORIN</small></div></div>
+    <div class="brand"><div class="logo" id="brandLogo">360°</div><div class="brand-txt"><b>GESTÃO FINANCEIRA 360°</b><small id="brandSub">GRADUAL &amp; CORIN</small></div><div id="brandImgs" class="brand-imgs"></div></div>
     <nav id="nav"></nav>
   </aside>
   <main id="main">
@@ -664,6 +672,10 @@ const SESS = { perfil: null, escopo: null, ts: 0 };
 const acesso = () => { const c = cfg(); c.acesso = c.acesso || {}; const a = c.acesso; if (!a.adminEscopos) a.adminEscopos = ['Gradual', 'Corin', 'Ambas']; if (!a.adminModulos) a.adminModulos = MOD_ADMIN_PADRAO.slice(); if (a.adminExcluir === undefined) a.adminExcluir = false; if (!a.inatividade) a.inatividade = 30; return a; };
 const isGer = () => SESS.perfil === 'gerencia';
 function can(modulo) { if (!SESS.perfil) return false; if (isGer()) return true; if (modulo === 'excluir') return !!acesso().adminExcluir; if (modulo === 'importacao') return (acesso().adminModulos || []).includes('configuracoes'); return (acesso().adminModulos || []).includes(modulo); }
+/* Logomarcas: definidas no cadastro de Empresas; LOGO_PADRAO permite embutir as logos no arquivo */
+const LOGO_PADRAO = { Gradual: '', Corin: '' };
+const logoGrupo = g => (S.empresas.filter(e => grupoEmp(e) === g).find(e => e.logo) || {}).logo || LOGO_PADRAO[g] || '';
+const logosEscopo = k => k === 'Ambas' ? ['Gradual', 'Corin'].map(logoGrupo).filter(Boolean) : [logoGrupo(k)].filter(Boolean);
 const grupoEmp = e => e.grupo || (/corin/i.test((e.razaoSocial || '') + ' ' + (e.nomeFantasia || '')) ? 'Corin' : 'Gradual');
 function aplicarEscopo() {
   if (!SESS.escopo || SESS.escopo === 'Ambas') { UI.allowed = null; }
@@ -684,7 +696,7 @@ function telaLogin(onOk) {
     if (!escOk(sel)) sel = Object.keys(ESCOPOS).find(escOk) || sel;
     ov.innerHTML = `<div class="lg-box"><div class="lg-brand"><div class="logo">360°</div><div><b>GESTÃO FINANCEIRA 360°</b><small>GRADUAL &amp; CORIN</small></div></div>
     ${primeiro ? `<div class="lg-first">${icon('key-round')} <div><b>Primeiro acesso</b><br><span class="small">Defina a senha da <b>Gerência</b>. Depois, em Configurações › Acesso e senhas, a Gerência cadastra a senha do Administrativo.</span></div></div>` : ''}
-    <div class="lg-lbl">Empresa</div><div class="lg-emp">${Object.entries(ESCOPOS).map(([k, l]) => `<button type="button" data-esc="${k}" class="${sel === k ? 'on' : ''} e-${k}" ${escOk(k) ? '' : 'disabled title="Sem permissão para o Administrativo"'}><span class="dot"></span>${esc(l)}<small>${k === 'Gradual' ? 'Terceirização' : k === 'Corin' ? 'Vigilância e Apoio' : 'Visão consolidada'}</small></button>`).join('')}</div>
+    <div class="lg-lbl">Empresa</div><div class="lg-emp">${Object.entries(ESCOPOS).map(([k, l]) => `<button type="button" data-esc="${k}" class="${sel === k ? 'on' : ''} e-${k}" title="${esc(l)}" aria-label="${esc(l)}" ${escOk(k) ? '' : 'disabled'}>${(k === 'Ambas' ? logosEscopo(k).length === 2 : logosEscopo(k).length) ? `<span class="lg-logos">${logosEscopo(k).map(src => `<img src="${src}" alt="">`).join('')}</span>` : `<span class="dot"></span>${esc(l)}`}<small>${k === 'Gradual' ? 'Terceirização' : k === 'Corin' ? 'Vigilância e Apoio' : 'Visão consolidada'}</small></button>`).join('')}</div>
     ${primeiro ? '' : `<div class="lg-lbl">Perfil</div><div class="lg-per">${Object.entries(PERFIS).map(([k, l]) => `<button type="button" data-per="${k}" class="${per === k ? 'on' : ''}">${icon(k === 'gerencia' ? 'shield-check' : 'user')} ${l}</button>`).join('')}</div>`}
     <form id="lgf" autocomplete="off"><div class="lg-lbl">${primeiro ? 'Nova senha da Gerência' : 'Senha'}</div><input type="password" id="lgp" autocomplete="${primeiro ? 'new-password' : 'current-password'}" placeholder="${primeiro ? 'Mínimo de 6 caracteres' : 'Digite a senha'}" required>
     ${primeiro ? '<div class="lg-lbl">Confirmar senha</div><input type="password" id="lgp2" autocomplete="new-password" required>' : ''}
@@ -718,7 +730,7 @@ function telaLogin(onOk) {
     m.el.style.zIndex = 600;
     $('#fgok', m.el).onclick = async () => { if ($('#fgx', m.el).value !== 'APAGAR') return toast('Digite APAGAR para confirmar.', 'warn'); for (const s of STORES.concat(['files'])) await DB.clear(s); await loadAll(); m.close(); ov.remove(); telaLogin(onOk); };
   };
-  draw(); document.body.appendChild(ov);
+  document.body.appendChild(ov); draw();
 }
 function sair(motivo) {
   audit('Acesso', 'login', '', 'Saída' + (motivo ? ' (' + motivo + ')' : '') + ': ' + (PERFIS[SESS.perfil] || ''));
@@ -1783,7 +1795,7 @@ V.empresas = host => {
 };
 function empForm(e) {
   const fields = [{ k: 'razaoSocial', l: 'Razão social', req: true, w: 'w6' }, { k: 'nomeFantasia', l: 'Nome fantasia', w: 'w6' }, { k: 'cnpj', l: 'CNPJ', t: 'cnpj', w: 'w4' }, { k: 'status', l: 'Situação cadastral', t: 'select', opts: ['Ativo', 'Pendente de confirmação cadastral', 'Inativo'], def: 'Ativo', w: 'w4' }, { k: 'grupo', l: 'Grupo (acesso)', t: 'select', opts: ['Gradual', 'Corin'], req: true, def: () => SESS.escopo === 'Corin' ? 'Corin' : 'Gradual', w: 'w2' }, { k: 'cor', l: 'Cor', t: 'color', def: '#13284b', w: 'w2' }, { k: 'endereco', l: 'Endereço', w: 'w12' }, { k: 'responsavel', l: 'Responsável', w: 'w4' }, { k: 'telefone', l: 'Telefone', t: 'tel', w: 'w4' }, { k: 'email', l: 'E-mail', t: 'email', w: 'w4' }, { k: 'obs', l: 'Observações', t: 'textarea', w: 'w12' }];
-  openForm({ title: e.id ? 'Editar empresa' : 'Nova empresa', fields, rec: e, ic: 'building-2', extraBody: `<div class="f w12" style="margin-top:12px"><label>Logomarca (PNG/JPG até 400 KB)</label><div class="row"><div class="emp-logo" id="lgPrev">${e.logo ? `<img src="${e.logo}">` : ''}</div><input type="file" id="lgFile" accept="image/png,image/jpeg,image/svg+xml"><button class="btn sm" id="lgRm" type="button">Remover</button></div></div>`,
+  openForm({ title: e.id ? 'Editar empresa' : 'Nova empresa', fields, rec: e, ic: 'building-2', extraBody: `<div class="f w12" style="margin-top:12px"><label>Logomarca (PNG/JPG até 400 KB) — exibida na tela de login e no menu</label><div class="row"><div class="emp-logo" id="lgPrev">${e.logo ? `<img src="${e.logo}">` : ''}</div><input type="file" id="lgFile" accept="image/png,image/jpeg,image/svg+xml"><button class="btn sm" id="lgRm" type="button">Remover</button></div></div>`,
     after: m => { let logo = e.logo || ''; m.logo = () => logo; $('#lgFile', m.el).onchange = ev => { const f = ev.target.files[0]; if (!f) return; if (f.size > 400 * 1024) { toast('Imagem acima de 400 KB.', 'warn'); return; } const rd = new FileReader(); rd.onload = () => { logo = rd.result; $('#lgPrev', m.el).innerHTML = `<img src="${logo}">`; }; rd.readAsDataURL(f); }; $('#lgRm', m.el).onclick = () => { logo = ''; $('#lgPrev', m.el).innerHTML = ''; }; },
     onSave: async (o, m) => { o.logo = m.logo(); await save('empresas', Object.assign(e, o)); aplicarEscopo(); toast('Empresa salva.', 'ok'); renderShell(); render(); } });
 }
@@ -2646,9 +2658,12 @@ function compOptions() {
 }
 function renderShell() {
   const e = UI.empresa ? emp(UI.empresa) : null;
-  $('#brandLogo').innerHTML = e && e.logo ? `<img src="${e.logo}" alt="">` : '360°';
-  $('#brandLogo').style.background = e && !e.logo ? e.cor : '';
-  $('#brandSub').textContent = e ? (e.nomeFantasia || e.razaoSocial).toUpperCase() : APP.sub;
+  const lgs = e && e.logo ? [e.logo] : (SESS.escopo ? logosEscopo(SESS.escopo) : []);
+  const full = SESS.escopo === 'Ambas' ? lgs.length === 2 : lgs.length > 0;
+  $('#side .brand').classList.toggle('has-logo', full);
+  $('#brandImgs').innerHTML = full ? lgs.map(src => `<img src="${src}" alt="Logomarca">`).join('') : '';
+  $('#brandLogo').innerHTML = '360°'; $('#brandLogo').style.background = e && !e.logo ? e.cor : '';
+  $('#brandSub').textContent = e ? (e.nomeFantasia || e.razaoSocial).toUpperCase() : SESS.escopo && SESS.escopo !== 'Ambas' ? SESS.escopo.toUpperCase() : APP.sub;
   const ve = visEmpresas(); const lblC = SESS.escopo === 'Corin' ? 'Corin — consolidado' : SESS.escopo === 'Gradual' ? 'Gradual — consolidado' : 'Grupo — visão consolidada';
   $('#selEmp').innerHTML = optList((ve.length === 1 && UI.allowed ? [] : [{ v: '', l: lblC }]).concat(ve.map(x => ({ v: x.id, l: x.nomeFantasia || x.razaoSocial }))), UI.empresa);
   $('#userBox').innerHTML = SESS.perfil ? `<span class="tag ${isGer() ? 'g' : 'nv'}" title="Perfil e empresa">${icon(isGer() ? 'shield-check' : 'user')} ${PERFIS[SESS.perfil]} · ${esc(ESCOPOS[SESS.escopo])}</span>` : '';

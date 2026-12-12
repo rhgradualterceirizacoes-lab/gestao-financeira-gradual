@@ -41,9 +41,12 @@ function compOptions() {
 }
 function renderShell() {
   const e = UI.empresa ? emp(UI.empresa) : null;
-  $('#brandLogo').innerHTML = e && e.logo ? `<img src="${e.logo}" alt="">` : '360°';
-  $('#brandLogo').style.background = e && !e.logo ? e.cor : '';
-  $('#brandSub').textContent = e ? (e.nomeFantasia || e.razaoSocial).toUpperCase() : APP.sub;
+  const lgs = e && e.logo ? [e.logo] : (SESS.escopo ? logosEscopo(SESS.escopo) : []);
+  const full = SESS.escopo === 'Ambas' ? lgs.length === 2 : lgs.length > 0;
+  $('#side .brand').classList.toggle('has-logo', full);
+  $('#brandImgs').innerHTML = full ? lgs.map(src => `<img src="${src}" alt="Logomarca">`).join('') : '';
+  $('#brandLogo').innerHTML = '360°'; $('#brandLogo').style.background = e && !e.logo ? e.cor : '';
+  $('#brandSub').textContent = e ? (e.nomeFantasia || e.razaoSocial).toUpperCase() : SESS.escopo && SESS.escopo !== 'Ambas' ? SESS.escopo.toUpperCase() : APP.sub;
   const ve = visEmpresas(); const lblC = SESS.escopo === 'Corin' ? 'Corin — consolidado' : SESS.escopo === 'Gradual' ? 'Gradual — consolidado' : 'Grupo — visão consolidada';
   $('#selEmp').innerHTML = optList((ve.length === 1 && UI.allowed ? [] : [{ v: '', l: lblC }]).concat(ve.map(x => ({ v: x.id, l: x.nomeFantasia || x.razaoSocial }))), UI.empresa);
   $('#userBox').innerHTML = SESS.perfil ? `<span class="tag ${isGer() ? 'g' : 'nv'}" title="Perfil e empresa">${icon(isGer() ? 'shield-check' : 'user')} ${PERFIS[SESS.perfil]} · ${esc(ESCOPOS[SESS.escopo])}</span>` : '';

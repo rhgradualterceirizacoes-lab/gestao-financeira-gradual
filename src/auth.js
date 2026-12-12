@@ -28,6 +28,10 @@ const SESS = { perfil: null, escopo: null, ts: 0 };
 const acesso = () => { const c = cfg(); c.acesso = c.acesso || {}; const a = c.acesso; if (!a.adminEscopos) a.adminEscopos = ['Gradual', 'Corin', 'Ambas']; if (!a.adminModulos) a.adminModulos = MOD_ADMIN_PADRAO.slice(); if (a.adminExcluir === undefined) a.adminExcluir = false; if (!a.inatividade) a.inatividade = 30; return a; };
 const isGer = () => SESS.perfil === 'gerencia';
 function can(modulo) { if (!SESS.perfil) return false; if (isGer()) return true; if (modulo === 'excluir') return !!acesso().adminExcluir; if (modulo === 'importacao') return (acesso().adminModulos || []).includes('configuracoes'); return (acesso().adminModulos || []).includes(modulo); }
+/* Logomarcas: definidas no cadastro de Empresas; LOGO_PADRAO permite embutir as logos no arquivo */
+const LOGO_PADRAO = { Gradual: '', Corin: '' };
+const logoGrupo = g => (S.empresas.filter(e => grupoEmp(e) === g).find(e => e.logo) || {}).logo || LOGO_PADRAO[g] || '';
+const logosEscopo = k => k === 'Ambas' ? ['Gradual', 'Corin'].map(logoGrupo).filter(Boolean) : [logoGrupo(k)].filter(Boolean);
 const grupoEmp = e => e.grupo || (/corin/i.test((e.razaoSocial || '') + ' ' + (e.nomeFantasia || '')) ? 'Corin' : 'Gradual');
 function aplicarEscopo() {
   if (!SESS.escopo || SESS.escopo === 'Ambas') { UI.allowed = null; }
@@ -48,7 +52,7 @@ function telaLogin(onOk) {
     if (!escOk(sel)) sel = Object.keys(ESCOPOS).find(escOk) || sel;
     ov.innerHTML = `<div class="lg-box"><div class="lg-brand"><div class="logo">360°</div><div><b>GESTÃO FINANCEIRA 360°</b><small>GRADUAL &amp; CORIN</small></div></div>
     ${primeiro ? `<div class="lg-first">${icon('key-round')} <div><b>Primeiro acesso</b><br><span class="small">Defina a senha da <b>Gerência</b>. Depois, em Configurações › Acesso e senhas, a Gerência cadastra a senha do Administrativo.</span></div></div>` : ''}
-    <div class="lg-lbl">Empresa</div><div class="lg-emp">${Object.entries(ESCOPOS).map(([k, l]) => `<button type="button" data-esc="${k}" class="${sel === k ? 'on' : ''} e-${k}" ${escOk(k) ? '' : 'disabled title="Sem permissão para o Administrativo"'}><span class="dot"></span>${esc(l)}<small>${k === 'Gradual' ? 'Terceirização' : k === 'Corin' ? 'Vigilância e Apoio' : 'Visão consolidada'}</small></button>`).join('')}</div>
+    <div class="lg-lbl">Empresa</div><div class="lg-emp">${Object.entries(ESCOPOS).map(([k, l]) => `<button type="button" data-esc="${k}" class="${sel === k ? 'on' : ''} e-${k}" title="${esc(l)}" aria-label="${esc(l)}" ${escOk(k) ? '' : 'disabled'}>${(k === 'Ambas' ? logosEscopo(k).length === 2 : logosEscopo(k).length) ? `<span class="lg-logos">${logosEscopo(k).map(src => `<img src="${src}" alt="">`).join('')}</span>` : `<span class="dot"></span>${esc(l)}`}<small>${k === 'Gradual' ? 'Terceirização' : k === 'Corin' ? 'Vigilância e Apoio' : 'Visão consolidada'}</small></button>`).join('')}</div>
     ${primeiro ? '' : `<div class="lg-lbl">Perfil</div><div class="lg-per">${Object.entries(PERFIS).map(([k, l]) => `<button type="button" data-per="${k}" class="${per === k ? 'on' : ''}">${icon(k === 'gerencia' ? 'shield-check' : 'user')} ${l}</button>`).join('')}</div>`}
     <form id="lgf" autocomplete="off"><div class="lg-lbl">${primeiro ? 'Nova senha da Gerência' : 'Senha'}</div><input type="password" id="lgp" autocomplete="${primeiro ? 'new-password' : 'current-password'}" placeholder="${primeiro ? 'Mínimo de 6 caracteres' : 'Digite a senha'}" required>
     ${primeiro ? '<div class="lg-lbl">Confirmar senha</div><input type="password" id="lgp2" autocomplete="new-password" required>' : ''}
@@ -82,7 +86,7 @@ function telaLogin(onOk) {
     m.el.style.zIndex = 600;
     $('#fgok', m.el).onclick = async () => { if ($('#fgx', m.el).value !== 'APAGAR') return toast('Digite APAGAR para confirmar.', 'warn'); for (const s of STORES.concat(['files'])) await DB.clear(s); await loadAll(); m.close(); ov.remove(); telaLogin(onOk); };
   };
-  draw(); document.body.appendChild(ov);
+  document.body.appendChild(ov); draw();
 }
 function sair(motivo) {
   audit('Acesso', 'login', '', 'Saída' + (motivo ? ' (' + motivo + ')' : '') + ': ' + (PERFIS[SESS.perfil] || ''));
