@@ -24,7 +24,7 @@ const exCtSup = c => c ? (c.supervisor || c.respInterno || '') : '';
 const exSupOf = (postoId, contratoId) => (exBy('expostos', postoId) || {}).supervisor || exCtSup(ct(contratoId)) || '';
 const exCcOf = (postoId, contratoId) => (exBy('expostos', postoId) || {}).centroCusto || (ct(contratoId) || {}).centroCusto || '';
 const exCliente = contratoId => { const c = ct(contratoId); return c ? (c.clienteRazao || c.nome) : ''; };
-const exCfg = () => Object.assign({ validadePadrao: 30, solicitante: '' }, cfg().exames || {});
+const exCfg = () => Object.assign({ validadePadrao: 30, solicitante: '', gerente: '' }, cfg().exames || {});
 const exEmpDe = r => r.empresaId || (ct(r.contratoId) || {}).empresaId || '';
 const exEmpNome = id => { const e = emp(id); return e ? (e.razaoSocial || e.nomeFantasia) : ''; };
 const exGrupo = id => { const e = emp(id); return e ? grupoEmp(e) : ''; };
@@ -69,6 +69,9 @@ function exNextCode(store, prefix) { const n = Math.max(0, ...S[store].map(o => 
 const exItensVis = () => S.exitens.filter(i => matchEmp(i));
 
 /* ---------- Cadastros ---------- */
+const EX_TIPO_ICONS = [['user-plus', 'Admissão'], ['refresh-cw', 'Periódico'], ['user-minus', 'Demissão'], ['undo-2', 'Retorno'], ['shuffle', 'Mudança'], ['stethoscope', 'Estetoscópio'], ['activity', 'Monitoração'], ['heart-pulse', 'Saúde'], ['clipboard-check', 'Checklist'], ['file-badge', 'Documento']];
+const EX_TIPO_PADRAO = { 'ADMISSIONAL': 'user-plus', 'PERIODICO': 'refresh-cw', 'DEMISSIONAL': 'user-minus', 'RETORNO AO TRABALHO': 'undo-2', 'MUDANCA DE FUNCAO': 'shuffle', 'MONITORACAO PONTUAL': 'activity' };
+const exTipoIcon = t => EX_TIPO_ICONS.some(x => x[0] === t.icone) ? t.icone : (EX_TIPO_PADRAO[IMP.normI(t.nome)] || 'file-badge');
 const exStatusF = { k: 'status', l: 'Situação', t: 'select', opts: ['Ativo', 'Inativo'], def: 'Ativo', w: 'w3' };
 const exCodF = prefix => ({ k: 'codigo', l: 'Código', w: 'w3', ph: 'Automático', hint: 'Gerado automaticamente se vazio' });
 const exCodSave = (store, prefix) => o => { if (!o.codigo) o.codigo = exNextCode(store, prefix); };
@@ -128,8 +131,8 @@ Object.assign(MODS, {
   },
   extipos: {
     titulo: 'Tipos de ASO', store: 'extipos', icon: 'file-badge', noComp: true, grupo: true, novo: 'Novo tipo de ASO',
-    fields: [exCodF(), { k: 'nome', l: 'Nome', req: true, w: 'w4' }, { k: 'icone', l: 'Ícone (emoji)', w: 'w2' }, exStatusF, { k: 'descricao', l: 'Descrição', t: 'textarea', w: 'w12' }],
-    cols: [{ k: 'codigo', l: 'Código' }, { k: 'nome', l: 'Tipo', f: r => esc((r.icone || '') + ' ' + r.nome) }, { k: 'descricao', l: 'Descrição' }, { k: 'n', l: 'Encaminhamentos', num: true, f: r => S.exenc.filter(e => e.tipoAsoId === r.id).length, v: r => S.exenc.filter(e => e.tipoAsoId === r.id).length }, stCol('status', 'Situação', r => r.status || 'Ativo')],
+    fields: [exCodF(), { k: 'nome', l: 'Nome', req: true, w: 'w4' }, { k: 'icone', l: 'Ícone', t: 'select', opts: EX_TIPO_ICONS.map(([v, l]) => ({ v, l })), w: 'w3', hint: 'Vazio = ícone padrão do tipo' }, exStatusF, { k: 'descricao', l: 'Descrição', t: 'textarea', w: 'w12' }],
+    cols: [{ k: 'codigo', l: 'Código' }, { k: 'nome', l: 'Tipo', f: r => `${icon(exTipoIcon(r))} ${esc(r.nome)}` }, { k: 'descricao', l: 'Descrição' }, { k: 'n', l: 'Encaminhamentos', num: true, f: r => S.exenc.filter(e => e.tipoAsoId === r.id).length, v: r => S.exenc.filter(e => e.tipoAsoId === r.id).length }, stCol('status', 'Situação', r => r.status || 'Ativo')],
     validate: (o, r) => S.extipos.some(x => x.id !== r.id && norm(x.nome) === norm(o.nome)) ? 'Tipo de ASO já cadastrado.' : '', beforeSave: exCodSave('extipos', 'ASO'),
     emUso: r => S.exenc.some(e => e.tipoAsoId === r.id) ? 'Tipo em uso: inative em vez de excluir.' : ''
   },
@@ -173,7 +176,7 @@ function exHistColab(id) {
 
 /* ---------- Encaminhamento para ASO ---------- */
 const EXENC = { tab: 'novo', draft: null, wantColab: false };
-function exNewDraft() { const c = exCfg(), cl = S.exclinicas.find(x => exAtivo(x) && /segclin/i.test(x.fantasia)) || S.exclinicas.find(exAtivo); return { data: today(), clinicaId: cl ? cl.id : '', validadeDias: num(c.validadePadrao) || 30, exames: [], solicitante: c.solicitante || (SESS.nome || ''), outros: '', obs: '', tipoAsoId: '', colabId: '', funcaoId: '', contratoId: '', postoId: '', supervisor: '', dataPrevista: '', empresaId: empDef() }; }
+function exNewDraft() { const c = exCfg(), cl = S.exclinicas.find(x => exAtivo(x) && /segclin/i.test(x.fantasia)) || S.exclinicas.find(exAtivo); return { data: today(), clinicaId: cl ? cl.id : '', validadeDias: num(c.validadePadrao) || 30, exames: [], solicitante: c.solicitante || (SESS.nome || ''), gerente: c.gerente || '', outros: '', obs: '', tipoAsoId: '', colabId: '', funcaoId: '', contratoId: '', postoId: '', supervisor: '', dataPrevista: '', empresaId: empDef() }; }
 const exValEnc = (d, id) => d.valores && has(d.valores[id]) ? num(d.valores[id]) : exPreco(d.clinicaId, id);
 const exEncTotal = d => sum(d.exames || [], id => exValEnc(d, id));
 const exValidade = d => d.data && d.validadeDias ? addDays(d.data, +d.validadeDias) : '';
@@ -192,7 +195,7 @@ function exEncFormHTML(d) {
   const postos = S.expostos.filter(p => exAtivo(p) && (!d.contratoId || p.contratoId === d.contratoId));
   const ano = (d.data || today()).slice(0, 4);
   const numero = d.numero ? 'Nº ' + d.numero.replace('/', ' / ') : 'Nº ' + String(exNextSeq(+ano, exEmpEnc(d))).padStart(4, '0') + ' / ' + ano + ' (prévia)';
-  const tipos = S.extipos.filter(t => exAtivo(t) || t.id === d.tipoAsoId), exs = S.exexames.filter(e => exAtivo(e) || (d.exames || []).includes(e.id));
+  const tipos = exSort(S.extipos.filter(t => exAtivo(t) || t.id === d.tipoAsoId), t => t.codigo || t.nome), exs = S.exexames.filter(e => exAtivo(e) || (d.exames || []).includes(e.id));
   const F = (l, inner, w = 'w6', req) => `<div class="f ${w}"><label>${l}${req ? ' <span class="rq">*</span>' : ''}</label>${inner}</div>`;
   const ro = v => `<input readonly value="${esc(v || '')}">`;
   const ctE = (ct(d.contratoId) || {}).empresaId;
@@ -203,20 +206,20 @@ function exEncFormHTML(d) {
    ${exSec(3, 'Função e contrato', `<div class="fg">${F('Função / cargo', `<select id="e_funcaoId"><option value="">Selecione a função…</option>${S.exfuncoes.filter(f => exAtivo(f) || f.id === d.funcaoId).map(f => `<option value="${f.id}" ${f.id === d.funcaoId ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}</select>`, 'w6', true)}${F('CBO (código da função)', ro(fn.cbo), 'w3')}
      ${F('Contrato / cliente', `<select id="e_contratoId">${optList(ctOpts('Selecione o contrato…'), d.contratoId)}</select>`, 'w6', true)}${F('Empresa emissora', ctE ? ro(exEmpNome(ctE)) : `<select id="e_empresaId">${optList(empOpts('Selecione…'), d.empresaId)}</select>`, 'w6', true)}
      ${F('Posto de trabalho', `<select id="e_postoId"><option value="">${postos.length ? 'Selecione o posto…' : 'Sem postos cadastrados neste contrato'}</option>${postos.map(p => `<option value="${p.id}" ${p.id === d.postoId ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>`, 'w6')}${F('Supervisor', `<input id="e_supervisor" value="${esc(d.supervisor || '')}">`, 'w3')}${F('Centro de custo', ro(exCcOf(d.postoId, d.contratoId)), 'w3')}</div>`)}
-   ${exSec(4, 'Tipo de ASO <span style="color:var(--err)">*</span>', `<div class="ex-tipos">${tipos.map(t => `<label class="ex-tipo"><input type="radio" name="e_tipo" value="${t.id}" ${t.id === d.tipoAsoId ? 'checked' : ''}><span><i>${esc(t.icone || '🩺')}</i>${esc(t.nome)}</span></label>`).join('') || '<span class="muted small">Cadastre os tipos de ASO.</span>'}</div>`)}
+   ${exSec(4, 'Tipo de ASO <span style="color:var(--err)">*</span>', `<div class="ex-tipos">${tipos.map(t => `<label class="ex-tipo"><input type="radio" name="e_tipo" value="${t.id}" ${t.id === d.tipoAsoId ? 'checked' : ''}><span>${icon(exTipoIcon(t))}${esc(t.nome)}</span></label>`).join('') || '<span class="muted small">Cadastre os tipos de ASO.</span>'}</div>`)}
    ${exSec(5, 'Exames solicitados', `<div class="row" style="margin-bottom:10px"><button type="button" class="btn sm" id="e_sugerir">${icon('wand-2')} Sugerir exames previstos para a função (PCMSO)</button><span class="small muted">A sugestão não substitui a validação médica do PCMSO — confirme a seleção. O valor de cada exame marcado pode ser editado.</span></div>
      <div class="ex-exs">${exs.map(e => { const on = (d.exames || []).includes(e.id), alt = on && d.valores && has(d.valores[e.id]) && num(d.valores[e.id]) !== exPreco(d.clinicaId, e.id); return `<div class="ex-exw"><label class="ex-ex"><input type="checkbox" value="${e.id}" ${on ? 'checked' : ''}><span><i></i>${esc(e.nome)}${on ? '' : `<em>${fmtBRL(exPreco(d.clinicaId, e.id))}</em>`}</span></label>${on ? `<div class="ex-val"><span>R$</span><input data-exv="${e.id}" data-money inputmode="decimal" value="${maskMoneyStr(exValEnc(d, e.id))}" title="Valor deste exame neste encaminhamento">${alt ? `<small title="Valor da tabela: ${fmtBRL(exPreco(d.clinicaId, e.id))}">editado</small>` : ''}</div>` : ''}</div>`; }).join('') || '<span class="muted small">Cadastre os exames.</span>'}</div>
      <div class="row" style="justify-content:space-between;margin:10px 0"><span class="small muted">${(d.exames || []).length} exame(s) selecionado(s)</span><b style="color:var(--verde)">Total previsto: ${fmtBRL(exEncTotal(d))}</b></div>
      <div class="fg">${F('Outros exames / observações', `<textarea id="e_outros" placeholder="Exames adicionais ou observações relevantes (não registre diagnósticos)…">${esc(d.outros || '')}</textarea>`, 'w12')}</div>`)}
    ${exSec(6, 'Data e observações', `<div class="fg">${F('Data de emissão', `<input type="date" id="e_data" value="${d.data || ''}">`, 'w3', true)}${F('Competência (solicitação)', ro(exComp(d.data)), 'w3')}${F('Validade do encaminhamento', `<select id="e_validadeDias">${[15, 30, 60].map(v => `<option value="${v}" ${+d.validadeDias === v ? 'selected' : ''}>${v} dias</option>`).join('')}</select>`, 'w3')}${F('Válido até', ro(fmtDate(exValidade(d))), 'w3')}
-     ${F('Data prevista de realização', `<input type="date" id="e_dataPrevista" value="${d.dataPrevista || ''}">`, 'w3')}${F('Solicitante', `<input id="e_solicitante" value="${esc(d.solicitante || '')}">`, 'w5')}${F('Observações gerais', `<textarea id="e_obs">${esc(d.obs || '')}</textarea>`, 'w12')}</div>`)}
-   <div class="ex-sig"><div><b>${esc(d.solicitante || '')}</b>Responsável RH / Administrativo</div><div><b>${esc(d.supervisor || '')}</b>Supervisor operacional</div><div><b>&nbsp;</b>Assinatura do colaborador</div></div>
+     ${F('Data prevista de realização', `<input type="date" id="e_dataPrevista" value="${d.dataPrevista || ''}">`, 'w3')}${F('Responsável RH (solicitante)', `<input id="e_solicitante" value="${esc(d.solicitante || '')}">`, 'w4')}${F('Gerente administrativo', `<input id="e_gerente" value="${esc(d.gerente || '')}">`, 'w5')}${F('Observações gerais', `<textarea id="e_obs">${esc(d.obs || '')}</textarea>`, 'w12')}</div>`)}
+   <div class="ex-sig"><div><b>${esc(d.solicitante || '')}</b>Responsável RH (solicitante)</div><div><b>${esc(d.gerente || '')}</b>Gerente administrativo</div><div><b>&nbsp;</b>Assinatura do colaborador</div></div>
    <div class="ex-act"><button class="btn" id="e_limpar">${icon('rotate-ccw')} Limpar</button>${d.id ? `<button class="btn" id="e_dup">${icon('copy')} Duplicar</button>${d.status !== 'Cancelado' ? `<button class="btn d" id="e_cancel">${icon('ban')} Cancelar encaminhamento</button>` : ''}` : ''}<button class="btn" id="e_salvar">${icon('save')} Salvar</button><button class="btn" id="e_print">${icon('printer')} Imprimir</button><button class="btn" id="e_pdf">${icon('file-down')} Salvar em PDF</button><button class="btn p" id="e_gerar">${icon('file-check')} Gerar encaminhamento</button></div></div>
   <p class="small muted" style="text-align:center;margin-top:10px">Documento de uso interno: entregar à clínica junto com documento de identificação do colaborador. Controle administrativo — não registre diagnósticos.</p>`;
 }
 function exEncRead(root) {
   const d = EXENC.draft, g = id => { const e = $('#' + id, root); return e ? e.value : undefined; };
-  ['clinicaId', 'funcaoId', 'contratoId', 'postoId', 'supervisor', 'outros', 'obs', 'data', 'dataPrevista', 'solicitante', 'empresaId'].forEach(k => { const v = g('e_' + k); if (v !== undefined) d[k] = v; });
+  ['clinicaId', 'funcaoId', 'contratoId', 'postoId', 'supervisor', 'outros', 'obs', 'data', 'dataPrevista', 'solicitante', 'gerente', 'empresaId'].forEach(k => { const v = g('e_' + k); if (v !== undefined) d[k] = v; });
   const v = g('e_validadeDias'); if (v) d.validadeDias = +v;
   const t = $('input[name="e_tipo"]:checked', root); d.tipoAsoId = t ? t.value : '';
   d.exames = $$('.ex-exs input[type=checkbox]:checked', root).map(i => i.value);
@@ -254,21 +257,21 @@ async function exEncCancel(id) {
   for (const it of S.exitens.filter(i => i.encId === id && i.status !== 'Realizado' && i.status !== 'Cancelado')) { it.status = 'Cancelado'; await save('exitens', it, { silent: true }); }
   toast('Encaminhamento cancelado.', 'ok'); if (EXENC.draft && EXENC.draft.id === id) EXENC.draft = JSON.parse(JSON.stringify(e)); render();
 }
-function exEncDup(id) { const e = exBy('exenc', id); EXENC.draft = Object.assign(exNewDraft(), { colabId: e.colabId, funcaoId: e.funcaoId, contratoId: e.contratoId, postoId: e.postoId, supervisor: e.supervisor, tipoAsoId: e.tipoAsoId, clinicaId: e.clinicaId, exames: [...e.exames], outros: e.outros, obs: e.obs, validadeDias: e.validadeDias, empresaId: e.empresaId }); EXENC.tab = 'novo'; go('exenc'); toast('Encaminhamento duplicado como rascunho: revise e salve.', 'ok'); }
+function exEncDup(id) { const e = exBy('exenc', id); EXENC.draft = Object.assign(exNewDraft(), { colabId: e.colabId, funcaoId: e.funcaoId, contratoId: e.contratoId, postoId: e.postoId, supervisor: e.supervisor, tipoAsoId: e.tipoAsoId, clinicaId: e.clinicaId, exames: [...e.exames], outros: e.outros, obs: e.obs, validadeDias: e.validadeDias, empresaId: e.empresaId, gerente: e.gerente || exCfg().gerente || '' }); EXENC.tab = 'novo'; go('exenc'); toast('Encaminhamento duplicado como rascunho: revise e salve.', 'ok'); }
 function exEncPara(colabId) { const c = exBy('excolab', colabId), d = exNewDraft(); exFillColab(d, c); const t = S.extipos.find(x => x.nome === 'Periódico'); if (t) d.tipoAsoId = t.id; const f = exBy('exfuncoes', c.funcaoId); if (f) d.exames = (f.exames || []).filter(x => exBy('exexames', x)); EXENC.draft = d; EXENC.tab = 'novo'; go('exenc'); }
 /* documento (visualização / impressão) */
 function exDocHTML(e) {
   const c = exBy('excolab', e.colabId) || {}, cl = exBy('exclinicas', e.clinicaId) || {};
-  const tipos = S.extipos.filter(t => exAtivo(t) || t.id === e.tipoAsoId), exs = S.exexames.filter(x => exAtivo(x) || e.exames.includes(x.id));
+  const tipos = exSort(S.extipos.filter(t => exAtivo(t) || t.id === e.tipoAsoId), t => t.codigo || t.nome), exs = S.exexames.filter(x => exAtivo(x) || e.exames.includes(x.id));
   const K = (l, v, full) => `<div class="${full ? 'full' : ''}"><small>${l}</small>${esc(v || '—')}</div>`;
   return `<div class="exdoc">${exHeadHTML(e, 'Nº ' + e.numero.replace('/', ' / '), e.status === 'Cancelado')}<div class="exc">
    ${exSec(1, 'Clínica destinatária', exClinicBox(cl))}
    ${exSec(2, 'Dados do colaborador', `<div class="ex-kv">${K('Nome completo', c.nome, 1)}${K('CPF', c.cpf)}${K('RG', c.rg)}${K('Data de nascimento', fmtDate(c.nascimento))}${K('Sexo', c.sexo)}${K('Matrícula', c.matricula)}${K('Data de admissão', fmtDate(c.admissao))}</div>`)}
    ${exSec(3, 'Função e contrato', `<div class="ex-kv">${K('Função / cargo', exN('exfuncoes', e.funcaoId))}${K('CBO', e.cbo)}${K('Contrato / cliente', ctNome(e.contratoId))}${K('Posto de trabalho', exN('expostos', e.postoId))}${K('Supervisor', e.supervisor)}${K('Centro de custo', e.centroCusto)}</div>`)}
-   ${exSec(4, 'Tipo de ASO', `<div class="ex-tipos">${tipos.map(t => `<div class="ex-tipo"><span class="${t.id === e.tipoAsoId ? 'sel' : ''}"><i>${esc(t.icone || '🩺')}</i>${esc(t.nome)}</span></div>`).join('')}</div>`)}
+   ${exSec(4, 'Tipo de ASO', `<div class="ex-tipos">${tipos.map(t => `<div class="ex-tipo"><span class="${t.id === e.tipoAsoId ? 'sel' : ''}">${icon(exTipoIcon(t))}${esc(t.nome)}</span></div>`).join('')}</div>`)}
    ${exSec(5, 'Exames solicitados', `<div class="ex-exs">${exs.map(x => `<div class="ex-ex"><span class="${e.exames.includes(x.id) ? 'sel' : ''}"><i></i>${esc(x.nome)}</span></div>`).join('')}</div><div class="ex-kv" style="margin-top:10px">${K('Outros exames / observações', e.outros, 1)}</div>`)}
    ${exSec(6, 'Data e observações', `<div class="ex-kv">${K('Data de emissão', fmtDate(e.data))}${K('Validade do encaminhamento', e.validadeDias + ' dias (até ' + fmtDate(e.validade) + ')')}${K('Data prevista de realização', fmtDate(e.dataPrevista))}${K('Competência', e.comp)}${K('Observações gerais', e.obs, 1)}</div>`)}
-   <div class="ex-sig"><div><b>${esc(e.solicitante || '')}</b>Responsável RH / Administrativo</div><div><b>${esc(e.supervisor || '')}</b>Supervisor operacional</div><div><b>&nbsp;</b>Assinatura do colaborador</div></div></div>
+   <div class="ex-sig"><div><b>${esc(e.solicitante || '')}</b>Responsável RH (solicitante)</div><div><b>${esc(e.gerente || '')}</b>Gerente administrativo</div><div><b>&nbsp;</b>Assinatura do colaborador</div></div></div>
    <p class="exdoc-foot"><b>${esc(exEmpNome(e.empresaId))}</b> · Documento de encaminhamento para realização de ASO · Clínica credenciada: <b>${esc(cl.fantasia || '')}</b> · Conforme NR-7 / PCMSO<br>Uso interno — entregar à clínica junto com documento de identificação do colaborador.</p></div>`;
 }
 function exShowDoc(id) {
@@ -279,7 +282,8 @@ function exShowDoc(id) {
 function exPrintEnc(id) {
   const e = exBy('exenc', id), w = window.open('', '_blank'); if (!w) return toast('Permita pop-ups para imprimir.', 'warn');
   const css = [...document.styleSheets].map(s => { try { return [...s.cssRules].map(r => r.cssText).join('\n'); } catch (x) { return ''; } }).join('\n');
-  w.document.write(`<html><head><title>Encaminhamento ${esc(e.numero)}</title><style>${css}\nbody{background:#fff;padding:0;margin:0}.exdoc{max-width:820px;margin:0 auto;font-size:12px}@page{size:A4;margin:10mm}</style></head><body>${exDocHTML(e)}<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`); w.document.close();
+  const tmp = document.createElement('div'); tmp.style.cssText = 'position:absolute;left:-9999px'; tmp.innerHTML = exDocHTML(e); document.body.appendChild(tmp); refreshIcons(tmp); const docH = tmp.innerHTML; tmp.remove();
+  w.document.write(`<html><head><title>Encaminhamento ${esc(e.numero)}</title><style>${css}\nbody{background:#fff;padding:0;margin:0}.exdoc{max-width:820px;margin:0 auto;font-size:12px}@page{size:A4;margin:10mm}</style></head><body>${docH}<script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`); w.document.close();
   audit('Impressão', 'exenc', id, 'Impressão do encaminhamento ' + e.numero);
 }
 function exLogoPng(src) { return new Promise(res => { if (!src) return res(null); const img = new Image(); img.onload = () => { try { const c = document.createElement('canvas'); c.width = 240; c.height = 240 * (img.naturalHeight / img.naturalWidth || 1); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); res({ d: c.toDataURL('image/png'), r: c.height / c.width }); } catch (e) { res(null); } }; img.onerror = () => res(null); img.src = src; }); }
@@ -300,14 +304,14 @@ async function exPdfEnc(id) {
   const need = h => { if (y + h > 280) { doc.addPage(); y = 16; } };
   const sec = (n, t) => { need(14); doc.setFillColor(...NV); doc.circle(M + 3, y, 3, 'F'); doc.setTextColor(255, 255, 255); doc.setFontSize(7.5); doc.setFont('helvetica', 'bold'); doc.text(String(n), M + 3, y + 1, { align: 'center' }); doc.setTextColor(...NV); doc.setFontSize(9); doc.text(t.toUpperCase(), M + 9, y + 1.2); y += 7; };
   const kv = (l, v, x, w) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...GR); doc.text(l.toUpperCase(), x, y); doc.setFontSize(9); doc.setTextColor(30, 30, 30); doc.text(doc.splitTextToSize(String(v || '—'), w - 2)[0], x, y + 4.5); doc.setDrawColor(200); doc.line(x, y + 6, x + w - 4, y + 6); };
-  const row2 = (a, b) => { need(11); kv(a[0], a[1], M, 90); if (b) kv(b[0], b[1], M + 92, 90); y += 11; };
+  const row2 = (a, b) => { need(10); kv(a[0], a[1], M, 90); if (b) kv(b[0], b[1], M + 92, 90); y += 9.5; };
   sec(1, 'Clínica destinatária'); doc.setFillColor(226, 239, 240); doc.setDrawColor(190, 220, 222); doc.roundedRect(M, y - 2, W - 2 * M, 20, 2, 2, 'FD');
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...VD); doc.text((cl.fantasia || '') + ' – Clínica de Medicina do Trabalho', M + 4, y + 3);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(40, 70, 75); doc.text(doc.splitTextToSize('Encaminhamos o colaborador abaixo identificado para a realização de exame ASO – Atestado de Saúde Ocupacional, conforme determinação da NR-7 (PCMSO). Solicitamos o retorno do atestado devidamente assinado pelo médico do trabalho responsável.', W - 2 * M - 8), M + 4, y + 8); y += 25;
-  sec(2, 'Dados do colaborador'); need(11); kv('Nome completo', c.nome, M, 180); y += 11;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8); doc.setTextColor(40, 70, 75); doc.text(doc.splitTextToSize('Encaminhamos o colaborador abaixo identificado para a realização de exame ASO – Atestado de Saúde Ocupacional, conforme determinação da NR-7 (PCMSO). Solicitamos o retorno do atestado devidamente assinado pelo médico do trabalho responsável.', W - 2 * M - 8), M + 4, y + 8); y += 23;
+  sec(2, 'Dados do colaborador'); need(10); kv('Nome completo', c.nome, M, 180); y += 9.5;
   row2(['CPF', c.cpf], ['RG', c.rg]); row2(['Data de nascimento', fmtDate(c.nascimento)], ['Sexo', c.sexo]); row2(['Matrícula', c.matricula], ['Data de admissão', fmtDate(c.admissao)]);
   sec(3, 'Função e contrato'); row2(['Função / cargo', exN('exfuncoes', e.funcaoId)], ['CBO', e.cbo]); row2(['Contrato / cliente', ctNome(e.contratoId)], ['Posto de trabalho', exN('expostos', e.postoId)]); row2(['Supervisor', e.supervisor], ['Centro de custo', e.centroCusto]);
-  sec(4, 'Tipo de ASO'); const tipos = S.extipos.filter(t => exAtivo(t) || t.id === e.tipoAsoId); need(Math.ceil(tipos.length / 3) * 10 + 4);
+  sec(4, 'Tipo de ASO'); const tipos = exSort(S.extipos.filter(t => exAtivo(t) || t.id === e.tipoAsoId), t => t.codigo || t.nome); need(Math.ceil(tipos.length / 3) * 10 + 4);
   tipos.forEach((t, i) => { const x = M + (i % 3) * 61, yy = y + Math.floor(i / 3) * 10, sel = t.id === e.tipoAsoId; if (sel) { doc.setFillColor(...NV); doc.roundedRect(x, yy - 3, 58, 8, 1.5, 1.5, 'F'); doc.setTextColor(255, 255, 255); } else { doc.setDrawColor(200); doc.roundedRect(x, yy - 3, 58, 8, 1.5, 1.5, 'S'); doc.setTextColor(60, 60, 60); } doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.text(t.nome.toUpperCase(), x + 29, yy + 1.8, { align: 'center' }); });
   y += Math.ceil(tipos.length / 3) * 10 + 4;
   sec(5, 'Exames solicitados'); const exs = S.exexames.filter(x => exAtivo(x) || e.exames.includes(x.id)); need(Math.ceil(exs.length / 3) * 8 + 4);
@@ -315,7 +319,7 @@ async function exPdfEnc(id) {
   y += Math.ceil(exs.length / 3) * 8 + 2; if (e.outros) { need(12); kv('Outros exames / observações', e.outros, M, 180); y += 11; }
   sec(6, 'Data e observações'); row2(['Data de emissão', fmtDate(e.data)], ['Validade', e.validadeDias + ' dias (até ' + fmtDate(e.validade) + ')']); row2(['Data prevista de realização', fmtDate(e.dataPrevista)], ['Competência', e.comp]);
   need(24); if (e.obs) { const ls = doc.splitTextToSize(e.obs, 176); doc.setFontSize(6.5); doc.setTextColor(...GR); doc.text('OBSERVAÇÕES GERAIS', M, y); doc.setFontSize(9); doc.setTextColor(30); doc.text(ls.slice(0, 4), M, y + 4.5); y += 6 + Math.min(4, ls.length) * 4; }
-  need(34); y += 14; [[e.solicitante, 'Responsável RH / Administrativo'], [e.supervisor, 'Supervisor operacional'], ['', 'Assinatura do colaborador']].forEach((s, i) => { const x = M + i * 61; doc.setDrawColor(...GR); doc.line(x, y, x + 56, y); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(40); if (s[0]) doc.text(s[0], x + 28, y - 1.5, { align: 'center' }); doc.setFontSize(6.5); doc.setTextColor(...GR); doc.text(s[1].toUpperCase(), x + 28, y + 3.5, { align: 'center' }); });
+  need(24); y += 12; [[e.solicitante, 'Responsável RH (solicitante)'], [e.gerente, 'Gerente administrativo'], ['', 'Assinatura do colaborador']].forEach((s, i) => { const x = M + i * 61; doc.setDrawColor(...GR); doc.line(x, y, x + 56, y); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(40); if (s[0]) doc.text(s[0], x + 28, y - 1.5, { align: 'center' }); doc.setFontSize(6.5); doc.setTextColor(...GR); doc.text(s[1].toUpperCase(), x + 28, y + 3.5, { align: 'center' }); });
   const pc = doc.getNumberOfPages(); for (let p = 1; p <= pc; p++) { doc.setPage(p); doc.setFontSize(6.8); doc.setTextColor(...GR); doc.text(exEmpNome(e.empresaId) + ' · Encaminhamento para ASO · Clínica: ' + (cl.fantasia || '') + ' · NR-7 / PCMSO · Uso interno – entregar com documento de identificação', W / 2, 290, { align: 'center' }); doc.text(`Página ${p}/${pc}`, W - M, 294, { align: 'right' }); }
   doc.save('Encaminhamento_ASO_' + (g || 'Empresa') + '_' + e.numero.replace('/', '-') + '.pdf'); audit('PDF', 'exenc', id, 'PDF do encaminhamento ' + e.numero + ' gerado'); toast('PDF gerado.', 'ok');
 }
@@ -343,7 +347,7 @@ V.exenc = host => {
       else if (t.id === 'e_contratoId') { d.postoId = ''; d.supervisor = exSupOf('', d.contratoId); d.empresaId = (ct(d.contratoId) || {}).empresaId || d.empresaId; paint(); }
       else if (t.id === 'e_postoId') { d.supervisor = exSupOf(d.postoId, d.contratoId) || d.supervisor; paint(); }
       else if (t.id === 'e_clinicaId') { d.valores = {}; paint(); }
-      else if (['e_funcaoId', 'e_data', 'e_validadeDias', 'e_empresaId'].includes(t.id) || t.closest('.ex-exs') || t.name === 'e_tipo') paint();
+      else if (['e_funcaoId', 'e_data', 'e_validadeDias', 'e_empresaId', 'e_solicitante', 'e_gerente', 'e_supervisor'].includes(t.id) || t.closest('.ex-exs') || t.name === 'e_tipo') paint();
     });
     $('#e_novoColab', root).onclick = () => { exEncRead(root); EXENC.wantColab = true; editRec('excolab', { contratoId: EXENC.draft.contratoId || '', funcaoId: EXENC.draft.funcaoId || '' }); };
     $('#e_sugerir', root).onclick = () => { exEncRead(root); const d = EXENC.draft, f = exBy('exfuncoes', d.funcaoId); if (!f) return toast('Selecione a função primeiro.', 'warn'); if (!(f.exames || []).length) return toast('Esta função não tem exames previstos configurados (cadastre em Cadastros › Funções, conforme o PCMSO validado).', 'warn'); d.exames = exUniq([...(d.exames || []), ...f.exames.filter(id => exBy('exexames', id))]); paint(); toast('Exames sugeridos pela configuração da função: confirme antes de emitir.', 'ok'); };
@@ -696,12 +700,13 @@ V.excad = host => {
   const w = $('#cdw', host);
   if (tab !== 'excfg') return crudView(tab, w);
   const c = exCfg();
-  w.innerHTML = `<div class="card" style="max-width:720px"><h3>${icon('settings')} Configurações da Gestão de Exames</h3><div class="fg"><div class="f w6"><label>Validade padrão do encaminhamento</label><select id="xc_val">${[15, 30, 60].map(n => `<option value="${n}" ${+c.validadePadrao === n ? 'selected' : ''}>${n} dias</option>`).join('')}</select></div><div class="f w6"><label>Solicitante padrão (RH / Administrativo)</label><input id="xc_sol" value="${esc(c.solicitante || '')}" placeholder="Em branco = usuário logado"></div></div><p class="small muted">O nome da empresa no encaminhamento vem do contrato (Gradual ou Corin). Usuários, permissões e backup são os do site: Configurações › Usuários e acesso e Backup e Segurança.</p><p class="small muted"><b>LGPD:</b> o sistema não armazena diagnósticos, laudos ou resultados clínicos — apenas o controle administrativo dos exames e do ASO. O CPF é mascarado nos relatórios.</p><button class="btn p" id="xc_ok">${icon('save')} Salvar</button></div>`;
-  $('#xc_ok', w).onclick = async () => { const C = cfg(); C.exames = { validadePadrao: +$('#xc_val', w).value, solicitante: $('#xc_sol', w).value.trim() }; await save('config', C, { desc: 'Configurações da Gestão de Exames atualizadas' }); toast('Configurações salvas.', 'ok'); };
+  w.innerHTML = `<div class="card" style="max-width:720px"><h3>${icon('settings')} Configurações da Gestão de Exames</h3><div class="fg"><div class="f w6"><label>Validade padrão do encaminhamento</label><select id="xc_val">${[15, 30, 60].map(n => `<option value="${n}" ${+c.validadePadrao === n ? 'selected' : ''}>${n} dias</option>`).join('')}</select></div><div class="f w6"><label>Responsável RH (solicitante) padrão</label><input id="xc_sol" value="${esc(c.solicitante || '')}" placeholder="Em branco = usuário logado"></div><div class="f w6"><label>Gerente administrativo padrão</label><input id="xc_ger" value="${esc(c.gerente || '')}"></div></div><p class="small muted">O nome da empresa no encaminhamento vem do contrato (Gradual ou Corin). Usuários, permissões e backup são os do site: Configurações › Usuários e acesso e Backup e Segurança.</p><p class="small muted"><b>LGPD:</b> o sistema não armazena diagnósticos, laudos ou resultados clínicos — apenas o controle administrativo dos exames e do ASO. O CPF é mascarado nos relatórios.</p><button class="btn p" id="xc_ok">${icon('save')} Salvar</button></div>`;
+  $('#xc_ok', w).onclick = async () => { const C = cfg(); C.exames = { validadePadrao: +$('#xc_val', w).value, solicitante: $('#xc_sol', w).value.trim(), gerente: $('#xc_ger', w).value.trim() }; await save('config', C, { desc: 'Configurações da Gestão de Exames atualizadas' }); toast('Configurações salvas.', 'ok'); };
   refreshIcons(host);
 };
 /* cadastros base do formulário original (não são dados fictícios) */
 async function exSeed() {
+  for (const t of S.extipos) if (t.icone && !EX_TIPO_ICONS.some(x => x[0] === t.icone)) { t.icone = EX_TIPO_PADRAO[IMP.normI(t.nome)] || ''; await save('extipos', t, { silent: true }); }
   const C = cfg(); if (C.exSeed || S.extipos.length || S.exexames.length || S.exfuncoes.length) { if (!C.exSeed) { C.exSeed = true; await save('config', C, { silent: true }); } return; }
   const fun = ['Porteiro(a)', 'Auxiliar de Serviços Gerais', 'Auxiliar Administrativo', 'Auxiliar de Manutenção', 'Auxiliar de Artífice', 'Artífice', 'Jardineiro', 'Encarregado(a)', 'Supervisor(a)', 'Gerente', 'Vigilante'];
   const tip = [['Admissional', '🆕'], ['Periódico', '🔄'], ['Demissional', '📤'], ['Retorno ao Trabalho', '↩️'], ['Mudança de Função', '🔀'], ['Monitoração Pontual', '🩺']];
@@ -709,7 +714,7 @@ async function exSeed() {
   const cl = { id: uid(), codigo: 'CLN-0001', razao: 'SEGCLIN – Medicina do Trabalho', fantasia: 'SEGCLIN', status: 'Ativo', obs: 'Clínica pré-cadastrada (formulário original). Complete os dados e a tabela de preços.' };
   await saveMany('exclinicas', [cl]);
   await saveMany('exfuncoes', fun.map((n, i) => ({ id: uid(), codigo: 'FUN-' + String(i + 1).padStart(4, '0'), nome: n, cbo: '', periodicidade: null, exames: [], status: 'Ativo' })));
-  await saveMany('extipos', tip.map(([n, ic], i) => ({ id: uid(), codigo: 'ASO-' + String(i + 1).padStart(4, '0'), nome: n, icone: ic, status: 'Ativo' })));
+  await saveMany('extipos', tip.map(([n, ic], i) => ({ id: uid(), codigo: 'ASO-' + String(i + 1).padStart(4, '0'), nome: n, icone: EX_TIPO_PADRAO[IMP.normI(n)] || '', status: 'Ativo' })));
   await saveMany('exexames', exa.map(([n, c], i) => ({ id: uid(), codigo: 'EXM-' + String(i + 1).padStart(4, '0'), nome: n, categoria: c, valor: null, clinicaId: cl.id, status: 'Ativo' })), 'Cadastros base da Gestão de Exames criados (funções, tipos de ASO, exames e clínica SEGCLIN)');
   C.exSeed = true; await save('config', C, { silent: true });
 }
