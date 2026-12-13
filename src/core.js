@@ -106,12 +106,14 @@ async function loadAll() {
   for (const k in d) if (c[k] === undefined) c[k] = d[k];
   if (!S.empresas.length) {
     const seeds = [
-      { nomeFantasia: 'Gradual', razaoSocial: 'Gradual Terceirização', grupo: 'Gradual', cor: '#0e7c4a', status: 'Ativo', segmento: 'Terceirização' },
-      { nomeFantasia: 'Corin Vigilância', razaoSocial: 'Corin Vigilância Patrimonial', grupo: 'Corin', cor: '#13284b', status: 'Ativo', segmento: 'Vigilância patrimonial' },
-      { nomeFantasia: 'Corin Apoio', razaoSocial: 'Corin Apoio e Serviços', grupo: 'Corin', cor: '#1d3a6b', status: 'Pendente de confirmação cadastral', segmento: 'Apoio e serviços', obs: 'Cadastro sujeito a confirmação.' }
+      { nomeFantasia: 'Gradual', razaoSocial: 'Gradual Terceirização', grupo: 'Gradual', cor: '#0F5A61', status: 'Ativo', segmento: 'Terceirização' },
+      { nomeFantasia: 'Corin Vigilância', razaoSocial: 'Corin Vigilância Patrimonial', grupo: 'Corin', cor: '#0A2D5E', status: 'Ativo', segmento: 'Vigilância patrimonial' },
+      { nomeFantasia: 'Corin Apoio', razaoSocial: 'Corin Apoio e Serviços', grupo: 'Corin', cor: '#1D4C86', status: 'Pendente de confirmação cadastral', segmento: 'Apoio e serviços', obs: 'Cadastro sujeito a confirmação.' }
     ];
     for (const e of seeds) await save('empresas', Object.assign({ id: uid(), cnpj: '', endereco: '', responsavel: '', telefone: '', email: '', logo: '' }, e), { silent: true });
   }
+  const COR_NOVA = { '#0e7c4a': '#0F5A61', '#13284b': '#0A2D5E', '#1d3a6b': '#1D4C86' };
+  for (const e of S.empresas) if (COR_NOVA[String(e.cor || '').toLowerCase()]) { e.cor = COR_NOVA[e.cor.toLowerCase()]; await DB.put('empresas', e); }
   for (const e of S.empresas) if (!e.grupo) { e.grupo = /corin/i.test((e.razaoSocial || '') + ' ' + (e.nomeFantasia || '')) ? 'Corin' : 'Gradual'; await DB.put('empresas', e); }
 }
 /* gravação com autosave, auditoria e atualização do estado */
@@ -166,7 +168,7 @@ const ct = id => S.contratos.find(c => c.id === id);
 const ctNome = id => { const c = ct(id); return c ? c.nome : ''; };
 const recEmp = r => r.empresaId || (r.contratoId ? (ct(r.contratoId) || {}).empresaId : '') || '';
 const contratosAtivos = () => S.contratos.filter(c => !c.arquivado && (c.status || 'Ativo') !== 'Encerrado');
-const empColor = id => (emp(id) || {}).cor || '#64748b';
+const empColor = id => (emp(id) || {}).cor || '#8A9299';
 
 /* ---------- Preferências de interface (LocalStorage) ---------- */
 const PREF = {

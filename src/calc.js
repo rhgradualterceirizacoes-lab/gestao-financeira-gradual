@@ -139,7 +139,7 @@ function saldoConta(conta, ate = '9999-12-31') {
   return round2(s);
 }
 /* ---------- Eventos do calendário ---------- */
-const EV_CAT = { fatura: ['Vencimento de faturas', '#2563eb'], pagar: ['Contas a pagar', '#dc2626'], prest: ['Prestação de contas', '#0e7c4a'], fiscal: ['Obrigações fiscais', '#7c3aed'], benef: ['Benefícios', '#d4a106'], salario: ['Salários', '#ea580c'], cert: ['Certidões', '#0891b2'], renov: ['Renovação contratual', '#13284b'], reaj: ['Reajuste contratual', '#db2777'], plano: ['Plano de ação', '#64748b'] };
+const EV_CAT = { fatura: ['Vencimento de faturas', '#2563eb'], pagar: ['Contas a pagar', '#dc2626'], prest: ['Prestação de contas', '#0F5A61'], fiscal: ['Obrigações fiscais', '#7c3aed'], benef: ['Benefícios', '#d4a106'], salario: ['Salários', '#ea580c'], cert: ['Certidões', '#0891b2'], renov: ['Renovação contratual', '#0A2D5E'], reaj: ['Reajuste contratual', '#db2777'], plano: ['Plano de ação', '#8A9299'] };
 function eventos() {
   const ev = []; const add = (data, cat, txt, go, eid) => { if (data && (!eid ? (!UI.allowed && !UI.empresa) : empOk(eid))) ev.push({ data: String(data).slice(0, 10), cat, txt, go }); };
   S.receber.forEach(r => { const c = CALC.rec(r); if (c.st !== 'Cancelado') add(r.vencimento, 'fatura', `${c.st === 'Recebido' ? '✓ ' : ''}Fatura ${ctNome(r.contratoId)} ${fmtBRL(c.liquido)}`, `receber?id=${r.id}`, recEmp(r)); });
