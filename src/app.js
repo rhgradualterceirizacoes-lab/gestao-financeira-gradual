@@ -124,16 +124,29 @@ function globalSearch(q) {
   NAV.filter(n => n.length > 1 && norm(n[1]).includes(q)).forEach(n => add(n[2], n[1], 'Módulo', n[0]));
   box.innerHTML = out.join('') || '<div class="empty small">Nenhum resultado.</div>'; box.style.display = 'block'; refreshIcons(box);
 }
+async function posCarga(local) {
+  if (!local) { try { await loadAll(); } catch (e) { console.error('Preparação dos dados:', e); } }
+  try { await corrigirAliasContratos(); } catch (e) { console.warn('Correção de contratos:', e); }
+  try { await corrigirFGTSPorEmpresa(); } catch (e) { console.warn('Correção FGTS:', e); }
+  try { await exSeed(); } catch (e) { console.warn('Cadastros base de exames:', e); }
+  if (UI.empresa && !emp(UI.empresa)) UI.empresa = '';
+}
 async function init() {
   setTheme(PREF.get('tema', window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   if (PREF.get('collapsed', false)) document.body.classList.add('collapsed');
   try { await DB.open(); }
   catch (e) { console.warn('IndexedDB indisponível, usando memória temporária:', e.message); DB.useMemory(); }
-  try { await loadAll(); } catch (e) { console.error(e); DB.useMemory(); for (const s of STORES) S[s] = []; await loadAll(); }
-  try { await corrigirAliasContratos(); } catch (e) { console.warn('Correção de contratos:', e); }
-  try { await corrigirFGTSPorEmpresa(); } catch (e) { console.warn('Correção FGTS:', e); }
-  try { await exSeed(); } catch (e) { console.warn('Cadastros base de exames:', e); }
-  if (DB.mem) { const bn = $('#memBanner'); bn.style.display = ''; }
+  if (CLOUD.ativo()) {
+    for (const s of STORES) S[s] = []; S.usuarios = [];
+    try { await CLOUD.init(); CLOUD.patchDB(); }
+    catch (e) { console.error(e); document.body.insertAdjacentHTML('beforeend', `<div id="login"><div class="lg-box"><h2>Sem conexão com o banco de dados</h2><p>Não foi possível conectar ao banco compartilhado (Firebase). Verifique a internet e recarregue a página.</p><p class="small muted">${esc(e.message || '')}</p><button class="btn p" onclick="location.reload()">Tentar de novo</button></div></div>`); return; }
+    const ft = $('#footTxt'); if (ft) ft.textContent = 'Dados no banco compartilhado (Firebase) · anexos ficam no computador de quem enviou';
+    CLOUD.statusRede();
+  } else {
+    try { await loadAll(); } catch (e) { console.error(e); DB.useMemory(); for (const s of STORES) S[s] = []; await loadAll(); }
+    await posCarga(true);
+    if (DB.mem) { const bn = $('#memBanner'); bn.style.display = ''; }
+  }
   if (UI.empresa && !emp(UI.empresa)) UI.empresa = '';
   const miss = ['Chart', 'XLSX', 'jspdf', 'PDFLib', 'lucide', 'JSZip'].filter(n => !libOk(n));
   if (miss.length) toast('Bibliotecas externas indisponíveis (sem internet?): ' + miss.join(', ') + '. Cadastros, checklists, cálculos e backup continuam funcionando.', 'warn', 9000);
@@ -152,8 +165,13 @@ async function init() {
   window.addEventListener('popstate', () => route());
   document.addEventListener('click', e => { const a = e.target.closest('a[href^="#/"]'); if (!a || e.ctrlKey || e.metaKey) return; e.preventDefault(); go(a.getAttribute('href').slice(2)); }, true);
   window.addEventListener('beforeunload', () => { });
-  sessLoad();
-  if (SESS.perfil) iniciarSessao(); else telaLogin(iniciarSessao);
+  if (CLOUD.on) {
+    const user = await CLOUD.authPronto(); let s0 = null; try { s0 = JSON.parse(sessionStorage.getItem('gf360.sess') || 'null'); } catch (e) { }
+    if (user && s0 && s0.userId === user.uid && Date.now() - s0.ts < 30 * 60000) {
+      try { const u = await CLOUD.perfilDe(user.uid); if (!u || !u.ativo || !escoposUsuario(u).includes(s0.escopo)) throw new Error('acesso'); await CLOUD.carregar(); await posCarga(); Object.assign(SESS, s0, { perfil: u.perfil, nome: u.nome }); if (Date.now() - s0.ts >= acesso().inatividade * 60000) throw new Error('inatividade'); iniciarSessao(); }
+      catch (e) { console.warn(e); Object.assign(SESS, { userId: null, nome: '', perfil: null, escopo: null, ts: 0 }); await CLOUD.sairAuth(); telaLogin(iniciarSessao); }
+    } else { if (user) await CLOUD.sairAuth(); telaLogin(iniciarSessao); }
+  } else { sessLoad(); if (SESS.perfil) iniciarSessao(); else telaLogin(iniciarSessao); }
   ['click', 'keydown'].forEach(ev => document.addEventListener(ev, toque, { passive: true }));
   setInterval(() => { if (SESS.perfil && Date.now() - SESS.ts > acesso().inatividade * 60000) sair('inatividade'); }, 30000);
   $('#logoutBtn').onclick = () => sair();

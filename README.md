@@ -35,6 +35,27 @@ Depois do login, o sistema mostra as áreas de trabalho: **Visão geral**, **Fin
 
 Dashboard Executivo · Empresas · Clientes e Contratos · Contas a Receber · Contas a Pagar · Fluxo de Caixa · Faturamento · Notas Fiscais · Prestação de Contas (acompanhamento, controle geral mensal, checklist por contrato) · Benefícios · Folha de Pagamento · FGTS · DCTFWeb e INSS · Certidões · Rescisões Trabalhistas · Gestão de Documentos · Calendário de Obrigações · DRE Gerencial · Indicadores de Desempenho · Relatórios · Plano de Ação (5W2H) · Central de Notificações · Configurações · Backup e Segurança.
 
+## Banco de dados compartilhado (Firebase)
+
+Com o Firebase configurado, todos os usuários acessam as mesmas informações, em tempo real. Sem ele, o sistema continua funcionando com os dados salvos só no navegador.
+
+**Configuração (uma vez):**
+1. Em https://console.firebase.google.com crie um projeto (o Google Analytics pode ficar desativado).
+2. *Authentication › Começar › Método de login*: ative **E-mail/senha**.
+3. *Firestore Database › Criar banco de dados*: local **southamerica-east1 (São Paulo)**, **modo de produção**.
+4. *Firestore Database › Regras*: cole o conteúdo de [`firestore.rules`](firestore.rules) e clique em **Publicar**.
+5. *Configurações do projeto › Seus apps › Web (</>)*: registre o app e copie o bloco `firebaseConfig` para `FIREBASE_CONFIG` em `src/cloud.js` (a apiKey do Firebase não é secreta; a proteção vem das regras).
+
+**Primeiro uso:** a primeira pessoa a abrir o site cadastra o primeiro usuário da Gerência. Depois, em *Backup e Segurança*, o botão **Enviar os dados deste navegador para o banco compartilhado** copia os dados que estavam só naquele computador. A Gerência cadastra os demais usuários em *Configurações › Usuários e acesso*.
+
+**Como funciona:**
+- Login com usuário e senha pelo Firebase Authentication (o usuário vira `usuario@gestao360.app`; não é preciso e-mail real).
+- Cada tabela fica em poucos documentos no Firestore (`d_<tabela>/s0…sN`), e cada registro é gravado de forma independente: duas pessoas alterando registros diferentes não se sobrescrevem. Isso também mantém o consumo dentro da cota gratuita (cerca de 150 leituras por acesso).
+- Funciona sem internet por algum tempo: as alterações ficam guardadas e são enviadas quando a conexão volta.
+- Os anexos (PDFs, comprovantes) ficam somente no computador de quem os enviou (plano gratuito, sem Firebase Storage).
+- A senha de outro usuário não pode ser alterada pelo site: para dar uma nova senha, a Gerência exclui a conta no console do Firebase (*Authentication › Users*) e cria uma senha provisória em *Usuários e acesso*.
+- As regras exigem usuário ativo para ler e gravar, e só a Gerência altera usuários e permissões. A restrição por empresa (Gradual/Corin) e por módulo é aplicada pelo sistema na tela.
+
 ## Estoque e Compras
 
 Estoque único do grupo (uniformes, EPIs e materiais), com abas: Painel, Saldo e produtos, Movimentações, Compras e NFs, Controle de EPIs e Inventário.

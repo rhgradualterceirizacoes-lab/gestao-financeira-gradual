@@ -37,7 +37,7 @@ const acesso = () => {
   if (!a.adminModulos) a.adminModulos = MOD_ADMIN_PADRAO.slice(); if (a.adminExcluir === undefined) a.adminExcluir = false; if (!a.inatividade) a.inatividade = 30;
   return a;
 };
-const usuarios = () => acesso().usuarios;
+const usuarios = () => CLOUD.on ? (S.usuarios || []) : acesso().usuarios;
 const usuarioAtual = () => usuarios().find(u => u.id === SESS.userId);
 const normLogin = s => norm(String(s || '').trim()).replace(/\s+/g, '.');
 const isGer = () => SESS.perfil === 'gerencia';
@@ -64,7 +64,7 @@ function toque() { if (SESS.perfil) { SESS.ts = Date.now(); sessSave(); } }
 const quemTxt = () => SESS.perfil ? `${SESS.nome} (${PERFIS[SESS.perfil]}) · ${ESCOPOS[SESS.escopo]}` : '';
 let _tentativas = 0, _bloqueio = 0;
 function telaLogin(onOk) {
-  const primeiro = !usuarios().some(u => u.perfil === 'gerencia' && u.ativo);
+  const primeiro = CLOUD.on ? !CLOUD.configurado : !usuarios().some(u => u.perfil === 'gerencia' && u.ativo);
   let sel = 'Ambas';
   const ov = document.createElement('div'); ov.id = 'login';
   const draw = () => {
@@ -78,7 +78,7 @@ function telaLogin(onOk) {
     ${primeiro ? '<div class="lg-lbl">Confirmar senha</div><input type="password" id="lgp2" autocomplete="new-password" required>' : ''}
     <div id="lgmsg" class="lg-msg"></div><button class="btn p lg-go" type="button">${icon('log-in')} ${primeiro ? 'Cadastrar e entrar' : 'Entrar'}</button></form>
     ${primeiro ? '' : `<button type="button" class="lg-forgot" id="lgfg">Esqueci minha senha</button>`}
-    <p class="lg-note">Acesso controlado neste navegador. Os dados ficam salvos somente neste computador.</p></div>`;
+    <p class="lg-note">${CLOUD.on ? 'Banco de dados compartilhado (Firebase): todos os usuários veem as mesmas informações. Acesso protegido pelo Firebase Authentication.' : 'Acesso controlado neste navegador. Os dados ficam salvos somente neste computador.'}</p></div>`;
     refreshIcons(ov);
     $$('[data-esc]', ov).forEach(b => b.onclick = () => { sel = b.dataset.esc; $$('[data-esc]', ov).forEach(x => x.classList.toggle('on', x === b)); });
     const fg = $('#lgfg', ov); if (fg) fg.onclick = esqueci;
@@ -88,6 +88,25 @@ function telaLogin(onOk) {
     const doLogin = async () => {
       const msg = $('#lgmsg', ov); const login = normLogin($('#lgu', ov).value), p = $('#lgp', ov).value;
       if (Date.now() < _bloqueio) { msg.textContent = `Muitas tentativas. Aguarde ${Math.ceil((_bloqueio - Date.now()) / 1000)} s.`; return; }
+      if (CLOUD.on) {
+        const go = $('.lg-go', ov); const fim = () => { go.disabled = false; };
+        if (primeiro) {
+          const nome = $('#lgn', ov).value.trim();
+          if (!nome) { msg.textContent = 'Informe seu nome.'; return; } if (login.length < 3) { msg.textContent = 'O usuário deve ter pelo menos 3 caracteres.'; return; }
+          if (p.length < 6) { msg.textContent = 'A senha deve ter pelo menos 6 caracteres.'; return; } if (p !== $('#lgp2', ov).value) { msg.textContent = 'As senhas não conferem.'; return; }
+          go.disabled = true; msg.textContent = 'Criando o primeiro acesso…';
+          try { const u = await CLOUD.primeiroAcesso(nome, login, p); msg.textContent = 'Carregando dados…'; await CLOUD.carregar(); await posCarga(); entrar(u, sel, 'Primeiro usuário da Gerência cadastrado'); } catch (e) { console.error(e); msg.textContent = CLOUD.msgErro(e); fim(); }
+          return;
+        }
+        go.disabled = true; msg.textContent = 'Verificando…';
+        try {
+          const uidv = await CLOUD.entrarSenha(login, p); const u = await CLOUD.perfilDe(uidv);
+          if (!u || !u.ativo) { await CLOUD.sairAuth(); msg.textContent = u ? 'Usuário desativado. Procure a Gerência.' : 'Usuário sem cadastro no sistema. Procure a Gerência.'; fim(); return; }
+          if (!escoposUsuario(u).includes(sel)) { await CLOUD.sairAuth(); msg.textContent = `Seu usuário não tem acesso a "${ESCOPOS[sel]}". Escolha outra empresa ou procure a Gerência.`; fim(); return; }
+          msg.textContent = 'Carregando dados do banco compartilhado…'; await CLOUD.carregar(); await posCarga(); entrar(u, sel, 'Login');
+        } catch (e) { console.error(e); msg.textContent = CLOUD.msgErro(e); $('#lgp', ov).select(); fim(); }
+        return;
+      }
       if (primeiro) {
         const nome = $('#lgn', ov).value.trim();
         if (!nome) { msg.textContent = 'Informe seu nome.'; return; }
@@ -106,8 +125,9 @@ function telaLogin(onOk) {
     };
     setTimeout(() => { const i = $(primeiro ? '#lgn' : '#lgu', ov); i && i.focus(); }, 30);
   };
-  const entrar = async (u, escopo, desc) => { Object.assign(SESS, { userId: u.id, nome: u.nome, perfil: u.perfil, escopo, ts: Date.now() }); sessSave(); u.ultimoAcesso = Date.now(); await save('config', cfg(), { nolog: true, silent: true }); await audit('Acesso', 'login', u.id, `${desc}: ${quemTxt()}`); ov.remove(); onOk(true); };
+  const entrar = async (u, escopo, desc) => { Object.assign(SESS, { userId: u.id, nome: u.nome, perfil: u.perfil, escopo, ts: Date.now() }); sessSave(); u.ultimoAcesso = Date.now(); if (CLOUD.on) CLOUD.fs.doc('usuarios/' + u.id).set({ ultimoAcesso: u.ultimoAcesso }, { merge: true }).catch(() => { }); else await save('config', cfg(), { nolog: true, silent: true }); await audit('Acesso', 'login', u.id, `${desc}: ${quemTxt()}`); ov.remove(); onOk(true); };
   const esqueci = () => {
+    if (CLOUD.on) { const m = modal({ title: 'Esqueci minha senha', size: 'sm', ic: 'key-round', body: '<p>As senhas não podem ser vistas por ninguém. <b>Peça a um usuário da Gerência</b> para criar uma nova senha provisória para você em Configurações › Usuários e acesso.</p>' }); m.el.style.zIndex = 600; return; }
     const m = modal({ title: 'Esqueci minha senha', size: 'sm', ic: 'key-round', body: `<p>As senhas não podem ser recuperadas. <b>Peça a um usuário da Gerência</b> para redefinir a sua senha em Configurações › Usuários e acesso.</p><p class="small muted">Se nenhum usuário da Gerência conseguir entrar, a única saída é apagar os dados deste navegador e restaurar um backup (que traz os usuários e senhas da época do backup). Digite <b>APAGAR</b> para apagar todos os dados locais:</p><input id="fgx" style="width:100%">`, foot: `<button class="btn" data-x>Fechar</button><button class="btn d" id="fgok">Apagar dados</button>` });
     m.el.style.zIndex = 600;
     $('#fgok', m.el).onclick = async () => { if ($('#fgx', m.el).value !== 'APAGAR') return toast('Digite APAGAR para confirmar.', 'warn'); for (const s of STORES.concat(['files'])) await DB.clear(s); await loadAll(); m.close(); ov.remove(); telaLogin(onOk); };
@@ -115,7 +135,8 @@ function telaLogin(onOk) {
   document.body.appendChild(ov); draw();
 }
 function sair(motivo) {
-  audit('Acesso', 'login', SESS.userId || '', 'Saída' + (motivo ? ' (' + motivo + ')' : '') + ': ' + quemTxt());
+  if (SESS.perfil) audit('Acesso', 'login', SESS.userId || '', 'Saída' + (motivo ? ' (' + motivo + ')' : '') + ': ' + quemTxt());
+  if (CLOUD.on) { setTimeout(() => { CLOUD.sairAuth(); STORES.forEach(s => S[s] = []); S.usuarios = []; }, 300); }
   Object.assign(SESS, { userId: null, nome: '', perfil: null, escopo: null, ts: 0 }); try { sessionStorage.removeItem('gf360.sess'); } catch (e) { }
   $$('.ov').forEach(o => o.remove());
   telaLogin(iniciarSessao);
@@ -124,6 +145,7 @@ function sair(motivo) {
 function minhaSenha() {
   const u = usuarioAtual(); if (!u) return;
   const m = modal({ title: 'Alterar minha senha', size: 'sm', ic: 'key-round', body: `<p class="small muted" style="margin-top:0">${esc(u.nome)} · usuário <b>${esc(u.login)}</b> · ${PERFIS[u.perfil]}</p><div class="fg"><div class="f w12"><label>Senha atual</label><input type="password" id="ms0" autocomplete="current-password"></div><div class="f w6"><label>Nova senha</label><input type="password" id="ms1" autocomplete="new-password"></div><div class="f w6"><label>Confirmar</label><input type="password" id="ms2" autocomplete="new-password"></div></div>`, foot: `<button class="btn" data-x>Cancelar</button><button class="btn p" id="msok">${icon('save')} Alterar senha</button>` });
+  if (CLOUD.on) { $('#msok', m.el).onclick = async () => { const p = $('#ms1', m.el).value; if (p.length < 6) return toast('Nova senha com no mínimo 6 caracteres.', 'warn'); if (p !== $('#ms2', m.el).value) return toast('As senhas não conferem.', 'warn'); try { await CLOUD.trocarMinhaSenha($('#ms0', m.el).value, p); u.trocarSenha = false; await audit('Alteração', 'login', u.id, 'Senha alterada pelo próprio usuário: ' + u.nome); m.close(); toast('Senha alterada.', 'ok'); } catch (e) { toast(CLOUD.msgErro(e).replace('Usuário ou senha incorretos.', 'Senha atual incorreta.'), 'err'); } }; return; }
   $('#msok', m.el).onclick = async () => { if (hashSenha($('#ms0', m.el).value, u.salt) !== u.hash) return toast('Senha atual incorreta.', 'err'); const p = $('#ms1', m.el).value; if (p.length < 6) return toast('Nova senha com no mínimo 6 caracteres.', 'warn'); if (p !== $('#ms2', m.el).value) return toast('As senhas não conferem.', 'warn'); u.salt = uid() + uid(); u.hash = hashSenha(p, u.salt); u.senhaEm = Date.now(); u.trocarSenha = false; await save('config', cfg(), { desc: 'Senha alterada pelo próprio usuário: ' + u.nome }); m.close(); toast('Senha alterada.', 'ok'); };
 }
 
@@ -151,7 +173,7 @@ function acessoView(b) {
   const loginUsado = (l, id) => us.some(u => u.login === l && u.id !== id);
   const form = u => {
     const novo = !u.id;
-    const fields = [{ k: 'nome', l: 'Nome completo', req: true, w: 'w6' }, { k: 'login', l: 'Usuário (para entrar)', req: true, w: 'w6', hint: 'Sem espaços; ex.: maria.souza', valid: (v, o) => { const l = normLogin(v); return l.length < 3 ? 'Usuário com no mínimo 3 caracteres.' : loginUsado(l, u.id) ? 'Este usuário já existe.' : ''; } },
+    const fields = [{ k: 'nome', l: 'Nome completo', req: true, w: 'w6' }, { k: 'login', l: 'Usuário (para entrar)', req: true, w: 'w6', ro: CLOUD.on && !novo, hint: CLOUD.on && !novo ? 'O nome de usuário não pode ser alterado no banco compartilhado' : 'Sem espaços; ex.: maria.souza', valid: (v, o) => { const l = normLogin(v); return l.length < 3 ? 'Usuário com no mínimo 3 caracteres.' : loginUsado(l, u.id) ? 'Este usuário já existe.' : ''; } },
       { k: 'perfil', l: 'Perfil', t: 'select', opts: Object.entries(PERFIS).map(([v, l]) => ({ v, l })), req: true, def: 'administrativo', w: 'w6' }, { k: 'ativo', l: 'Situação', t: 'checkbox', cl: 'Usuário ativo', def: true, w: 'w6' },
       ...(novo ? [{ k: 'senha', l: 'Senha inicial', t: 'password', req: true, w: 'w6', valid: v => v.length < 6 ? 'Senha com no mínimo 6 caracteres.' : '' }, { k: 'senha2', l: 'Confirmar senha', t: 'password', req: true, w: 'w6', valid: (v, o) => v !== o.senha ? 'As senhas não conferem.' : '' }] : [])];
     openForm({ title: novo ? 'Novo usuário' : 'Editar usuário', fields, rec: Object.assign({ ativo: true }, u), size: 'sm', ic: 'user',
@@ -162,8 +184,14 @@ function acessoView(b) {
         const eraGerAtivo = u.perfil === 'gerencia' && u.ativo;
         if (eraGerAtivo && (o.perfil !== 'gerencia' || !o.ativo) && nGer <= 1) { toast('É preciso manter ao menos um usuário ativo da Gerência.', 'err'); return false; }
         Object.assign(u, { nome: o.nome, login: normLogin(o.login), perfil: o.perfil, ativo: o.ativo, escopos: o.perfil === 'gerencia' ? ['Gradual', 'Corin', 'Ambas'] : escs }); delete u.migrado;
+        if (CLOUD.on) {
+          try { if (novo) { u.id = await CLOUD.criarConta(u.login, o.senha); u.criadoEm = Date.now(); u.trocarSenha = true; } await CLOUD.salvarPerfil(u); if (novo && !us.some(x => x.id === u.id)) us.push(u); }
+          catch (e) { console.error(e); toast(e.code === 'auth/email-already-in-use' ? 'Este usuário já existe no Firebase (pode ter sido excluído do sistema mas não do Firebase). Escolha outro nome de usuário ou exclua a conta no console do Firebase.' : CLOUD.msgErro(e), 'err', 9000); return false; }
+          await audit(novo ? 'Inclusão' : 'Alteração', 'login', u.id, (novo ? 'Usuário cadastrado: ' : 'Usuário alterado: ') + u.nome + ' (' + PERFIS[u.perfil] + ')');
+        } else {
         if (novo) { u.id = uid(); u.salt = uid() + uid(); u.hash = hashSenha(o.senha, u.salt); u.criadoEm = Date.now(); u.trocarSenha = true; us.push(u); }
         await save('config', cfg(), { desc: (novo ? 'Usuário cadastrado: ' : 'Usuário alterado: ') + u.nome + ' (' + PERFIS[u.perfil] + ')' });
+        }
         if (u.id === SESS.userId) { if (!u.ativo || u.perfil !== SESS.perfil || !escoposUsuario(u).includes(SESS.escopo)) { sair('acesso alterado'); return; } SESS.nome = u.nome; sessSave(); renderShell(); }
         toast(novo ? 'Usuário cadastrado. Informe a senha inicial à pessoa; ela poderá trocá-la em "Alterar minha senha".' : 'Usuário salvo.', 'ok', 6000); render();
       } });
@@ -171,7 +199,13 @@ function acessoView(b) {
   $('#unew', b).onclick = () => form({});
   $('#umine', b).onclick = minhaSenha;
   $$('[data-ue]', b).forEach(x => x.onclick = () => form(us.find(u => u.id === x.dataset.ue)));
-  $$('[data-ur]', b).forEach(x => x.onclick = () => { const u = us.find(y => y.id === x.dataset.ur); openForm({ title: 'Redefinir senha — ' + u.nome, size: 'sm', ic: 'key-round', fields: [{ k: 'senha', l: 'Nova senha', t: 'password', req: true, w: 'w6', valid: v => v.length < 6 ? 'Senha com no mínimo 6 caracteres.' : '' }, { k: 'senha2', l: 'Confirmar', t: 'password', req: true, w: 'w6', valid: (v, o) => v !== o.senha ? 'As senhas não conferem.' : '' }], onSave: async o => { u.salt = uid() + uid(); u.hash = hashSenha(o.senha, u.salt); u.senhaEm = Date.now(); u.trocarSenha = u.id !== SESS.userId; await save('config', cfg(), { desc: 'Senha redefinida: ' + u.nome }); toast('Senha redefinida.', 'ok'); render(); } }); });
-  $$('[data-ud]', b).forEach(x => x.onclick = async () => { const u = us.find(y => y.id === x.dataset.ud); if (u.perfil === 'gerencia' && u.ativo && nGer <= 1) return toast('Não é possível excluir o único usuário ativo da Gerência.', 'err'); if (u.id === SESS.userId) return toast('Você não pode excluir o próprio usuário.', 'warn'); if (!await confirmDlg(`Excluir o usuário <b>${esc(u.nome)}</b>? O histórico de ações dele no registro de alterações é mantido.`, { danger: true, ok: 'Excluir' })) return; a.usuarios = us.filter(y => y !== u); await save('config', cfg(), { desc: 'Usuário excluído: ' + u.nome }); render(); });
+  $$('[data-ur]', b).forEach(x => x.onclick = () => { const u = us.find(y => y.id === x.dataset.ur); if (CLOUD.on) return resetCloud(u); openForm({ title: 'Redefinir senha — ' + u.nome, size: 'sm', ic: 'key-round', fields: [{ k: 'senha', l: 'Nova senha', t: 'password', req: true, w: 'w6', valid: v => v.length < 6 ? 'Senha com no mínimo 6 caracteres.' : '' }, { k: 'senha2', l: 'Confirmar', t: 'password', req: true, w: 'w6', valid: (v, o) => v !== o.senha ? 'As senhas não conferem.' : '' }], onSave: async o => { u.salt = uid() + uid(); u.hash = hashSenha(o.senha, u.salt); u.senhaEm = Date.now(); u.trocarSenha = u.id !== SESS.userId; await save('config', cfg(), { desc: 'Senha redefinida: ' + u.nome }); toast('Senha redefinida.', 'ok'); render(); } }); });
+  $$('[data-ud]', b).forEach(x => x.onclick = async () => { const u = us.find(y => y.id === x.dataset.ud); if (u.perfil === 'gerencia' && u.ativo && nGer <= 1) return toast('Não é possível excluir o único usuário ativo da Gerência.', 'err'); if (u.id === SESS.userId) return toast('Você não pode excluir o próprio usuário.', 'warn'); if (!await confirmDlg(`Excluir o usuário <b>${esc(u.nome)}</b>? O histórico de ações dele no registro de alterações é mantido.`, { danger: true, ok: 'Excluir' })) return; if (CLOUD.on) { try { await CLOUD.excluirPerfil(u.id); await audit('Exclusão', 'login', u.id, 'Usuário excluído: ' + u.nome); toast('Usuário excluído do sistema. A conta continua no Firebase Authentication, mas sem acesso; para reutilizar o mesmo nome de usuário, exclua-a também no console do Firebase.', 'ok', 9000); } catch (e) { toast(CLOUD.msgErro(e), 'err'); } render(); return; } a.usuarios = us.filter(y => y !== u); await save('config', cfg(), { desc: 'Usuário excluído: ' + u.nome }); render(); });
+  const resetCloud = u => {
+    const m = modal({ title: 'Nova senha provisória — ' + esc(u.nome), size: 'sm', ic: 'key-round', body: `<p class="small" style="margin-top:0">No banco compartilhado a senha fica com o Firebase e ninguém consegue vê-la ou alterá-la diretamente. Para dar uma nova senha a <b>${esc(u.nome)}</b> (usuário <b>${esc(u.login)}</b>):</p><ol class="small" style="padding-left:18px"><li>Abra o <a href="${CLOUD.consoleUsuarios()}" target="_blank" rel="noopener">console do Firebase › Authentication › Users</a>, localize <b>${esc(CLOUD.email(u.login))}</b> e exclua a conta (menu ⋮ › Excluir conta).</li><li>Volte aqui, informe a nova senha provisória e clique em <b>Criar nova senha</b>. As permissões e o histórico do usuário são mantidos.</li></ol><div class="fg"><div class="f w6"><label>Nova senha provisória</label><input type="password" id="rs1"></div><div class="f w6"><label>Confirmar</label><input type="password" id="rs2"></div></div>`, foot: `<button class="btn" data-x>Cancelar</button><button class="btn p" id="rsok">${icon('key-round')} Criar nova senha</button>` });
+    $('#rsok', m.el).onclick = async () => { const p = $('#rs1', m.el).value; if (p.length < 6) return toast('Senha com no mínimo 6 caracteres.', 'warn'); if (p !== $('#rs2', m.el).value) return toast('As senhas não conferem.', 'warn');
+      try { const nid = await CLOUD.criarConta(u.login, p); const novo = Object.assign({}, u, { id: nid, trocarSenha: true, senhaEm: Date.now() }); await CLOUD.salvarPerfil(novo); await CLOUD.excluirPerfil(u.id); await audit('Alteração', 'login', nid, 'Nova senha provisória criada para: ' + u.nome); m.close(); toast('Nova senha provisória criada. Informe-a à pessoa; ela será pedida para trocar no primeiro acesso.', 'ok', 8000); render(); }
+      catch (e) { toast(e.code === 'auth/email-already-in-use' ? 'A conta ainda existe no Firebase: exclua-a primeiro no console (passo 1) e tente de novo.' : CLOUD.msgErro(e), 'err', 9000); } };
+  };
   $('#pok', b).onclick = async () => { a.adminModulos = $$('[data-pm]:checked', b).map(x => x.dataset.pm); a.adminExcluir = $('#pexc', b).checked; a.inatividade = Math.max(5, +$('#pina', b).value || 30); await save('config', cfg(), { desc: 'Permissões do Administrativo atualizadas' }); toast('Permissões salvas.', 'ok'); };
 }

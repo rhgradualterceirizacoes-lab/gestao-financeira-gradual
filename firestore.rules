@@ -1,0 +1,47 @@
+rules_version = '2';
+// Regras de segurança do Gestão Financeira 360° (Gradual & Corin)
+// Publicar em: console do Firebase › Firestore Database › Regras
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function logado() { return request.auth != null; }
+    function perfilDoc() { return /databases/$(database)/documents/usuarios/$(request.auth.uid); }
+    function ativo() { return logado() && exists(perfilDoc()) && get(perfilDoc()).data.ativo == true; }
+    function gerencia() { return ativo() && get(perfilDoc()).data.perfil == 'gerencia'; }
+    function metaDoc() { return /databases/$(database)/documents/meta/publico; }
+
+    // Indica apenas se o sistema já foi configurado (lido na tela de login, antes de entrar)
+    match /meta/publico {
+      allow read: if true;
+      allow create: if logado() && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if gerencia();
+    }
+
+    // Perfis de acesso (nome, usuário, perfil, empresas, situação). Senhas ficam só no Firebase Authentication.
+    match /usuarios/{uid} {
+      allow read: if ativo() || (logado() && request.auth.uid == uid);
+      // Gerência cadastra; o primeiro acesso cria o primeiro usuário da Gerência junto com meta/publico
+      allow create: if gerencia()
+        || (logado() && request.auth.uid == uid && !exists(metaDoc())
+            && getAfter(metaDoc()).data.ownerUid == uid && request.resource.data.perfil == 'gerencia');
+      // o próprio usuário só pode registrar último acesso e troca de senha
+      allow update: if gerencia()
+        || (ativo() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ultimoAcesso', 'trocarSenha', 'senhaEm']));
+      allow delete: if gerencia();
+    }
+
+    // Configurações: permissões de acesso (campo acesso) só podem ser alteradas pela Gerência
+    match /d_config/{doc} {
+      allow read: if ativo();
+      allow create: if ativo();
+      allow update: if gerencia() || (ativo()
+        && request.resource.data.get('r', {}).get('main', {}).get('acesso', null) == resource.data.get('r', {}).get('main', {}).get('acesso', null));
+      allow delete: if gerencia();
+    }
+
+    // Demais tabelas do sistema (d_contratos, d_pagar, d_receber, d_exenc...): usuários ativos
+    match /{colecao}/{doc} {
+      allow read, write: if ativo() && colecao.matches('d_.*') && colecao != 'd_config';
+    }
+  }
+}
