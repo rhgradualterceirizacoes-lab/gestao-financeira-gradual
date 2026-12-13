@@ -251,3 +251,25 @@ function editRegras(c) {
     m.close(); toast('Regras salvas.', 'ok'); render();
   };
 }
+
+/* ---------- FGTS a partir de Contas a Pagar (categorias FGTS e FGTS Rescisório) ---------- */
+const ehFGTS = p => /^FGTS/i.test(p.categoria || '') && !/EMPR[EÉ]STIMO/i.test(p.descricao || '') && p.status !== 'Cancelado';
+async function sincronizarFGTS() {
+  const grupos = {}; let semVinculo = 0;
+  S.pagar.filter(ehFGTS).forEach(p => { if (!p.contratoId || !/^\d{4}-\d{2}$/.test(p.comp || '')) { semVinculo++; return; } const k = p.contratoId + '|' + p.comp; (grupos[k] = grupos[k] || []).push(p); });
+  const upd = [];
+  for (const [k, ps] of Object.entries(grupos)) {
+    const [cid, comp] = k.split('|'); const ano = +comp.slice(0, 4), mes = +comp.slice(5);
+    const cs = ps.map(p => Object.assign({ p }, CALC.pag(p)));
+    const mensal = round2(sum(cs.filter(x => !/RESCIS/i.test(x.p.categoria)), 'valor')), resc = round2(sum(cs.filter(x => /RESCIS/i.test(x.p.categoria)), 'valor'));
+    const pagos = cs.every(x => x.st === 'Pago'), atras = cs.some(x => x.st === 'Vencido');
+    const datas = cs.map(x => x.ultimo).filter(Boolean).sort(); const venc = ps.map(p => p.vencimento).filter(Boolean).sort()[0] || '';
+    const novo = { valor: mensal || null, valorRescisorio: resc || null, vencimento: venc, dataPagamento: pagos ? datas[datas.length - 1] || '' : '', status: pagos ? 'Concluído' : atras ? 'Atrasado' : 'Pendente', pagarIds: ps.map(p => p.id).sort(), fonte: 'Contas a Pagar' };
+    let f = S.fgts.find(x => x.contratoId === cid && +x.ano === ano && +x.mes === mes);
+    const antes = f ? JSON.stringify([f.valor, f.valorRescisorio, f.vencimento, f.dataPagamento, f.status, (f.pagarIds || []).join()]) : '';
+    if (!f) f = { id: 'fg-' + cid + '-' + comp, contratoId: cid, empresaId: (ct(cid) || {}).empresaId || ps[0].empresaId || '', ano, mes, comp, relatorio: false, guia: false, comprovante: false, obs: '' };
+    if (antes !== JSON.stringify([novo.valor, novo.valorRescisorio, novo.vencimento, novo.dataPagamento, novo.status, novo.pagarIds.join()])) { Object.assign(f, novo, { comp }); upd.push(f); }
+  }
+  if (upd.length) await saveMany('fgts', upd, `FGTS atualizado a partir de Contas a Pagar: ${upd.length} competência(s)`);
+  return { atualizados: upd.length, competencias: Object.keys(grupos).length, semVinculo };
+}

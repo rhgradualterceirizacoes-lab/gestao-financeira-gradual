@@ -158,6 +158,7 @@ tr.na td.act,tr.na td:first-child{opacity:1}
 .emp-logo.has-img{border:0}
 [data-theme=dark] .emp-logo.has-img img,[data-theme=dark] .lg-logos img{filter:brightness(0) invert(1)}
 #mobtog{display:none}
+.fgc{min-width:58px;height:26px;padding:0 4px;justify-content:center;font-size:10.5px;font-weight:600}
 .ini-head h2{margin:0;font-size:24px;color:var(--navy)}[data-theme=dark] .ini-head h2{color:#E6EBF3}
 .ini-head p{margin:4px 0 18px}
 .ini-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}

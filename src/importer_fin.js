@@ -175,6 +175,7 @@ async function aplicarImportFin(res, props, opts) {
     const R = [], P = [], N = [];
     for (const l of res.lancamentos) {
       const cid = ctId(l.contrato); const eid = empId(l.empresa) || (ct(cid) || {}).empresaId || '';
+      if (cid && empId(l.empresa) && (ct(cid) || {}).empresaId && empId(l.empresa) !== ct(cid).empresaId) res.issues.push({ tipo: 'Empresa diferente da do contrato', aba: 'Lançamentos', ref: 'linha ' + l.linha, detalhe: `${l.contrato} é da ${empNome(ct(cid).empresaId)}, mas o lançamento (${l.categoria} ${fmtComp(l.comp)}, ${fmtBRL(l.bruto)}) está como ${l.empresa}. Confira se o código do contrato está certo.` });
       const venc = l.vencimento || (l.comp ? l.comp + '-01' : '');
       const pg = l.pagamento ? [{ id: uid(), data: l.pagamento, valor: l.tipo === 'Receita' ? l.liquido : l.bruto, forma: l.forma, contaId: contaId(l.conta), obs: 'Importado da planilha', ts: now }] : [];
       const origem = { arquivo: res.arquivo, ref: 'Lançamentos linha ' + l.linha, importId };
@@ -190,6 +191,7 @@ async function aplicarImportFin(res, props, opts) {
       }
     }
     if (N.length) await saveMany('notas', N); if (R.length) await saveMany('receber', R); if (P.length) await saveMany('pagar', P);
+    var fg = await sincronizarFGTS();
     await audit('Lote', 'importacao', importId, `Lançamentos importados: ${nr} a receber, ${nn} notas, ${np} a pagar, ${up} atualizados`);
   }
   let nm = 0;
@@ -204,7 +206,7 @@ async function aplicarImportFin(res, props, opts) {
     }
     if (arr.length) await saveMany('medicoes', arr, `Medições importadas: ${arr.length}`);
   }
-  const resumo = `${ctNovo} contrato(s) criado(s), ${ctAtual} atualizado(s); ${nn} nota(s) fiscal(is), ${nr} título(s) a receber, ${np} conta(s) a pagar${up ? `, ${up} lançamento(s) atualizado(s)` : ''}; ${nm} medição(ões).`;
+  const resumo = `${ctNovo} contrato(s) criado(s), ${ctAtual} atualizado(s); ${nn} nota(s) fiscal(is), ${nr} título(s) a receber, ${np} conta(s) a pagar${up ? `, ${up} lançamento(s) atualizado(s)` : ''}; ${nm} medição(ões)${typeof fg !== 'undefined' && fg ? `; FGTS: ${fg.competencias} competência(s) por contrato` : ''}.`;
   await save('importacoes', { id: importId, ts: now, arquivo: res.arquivo, resumo, issues: res.issues }, { desc: 'Importação financeira: ' + resumo });
   return 'Importação concluída: ' + resumo + (res.issues.length ? ` ${res.issues.length} observação(ões) no relatório de inconsistências.` : '');
 }
