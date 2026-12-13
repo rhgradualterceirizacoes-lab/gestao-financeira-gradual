@@ -50,6 +50,7 @@ function fieldHTML(f, v) {
     case 'cnpj': inp = `<input id="${id}" name="${f.k}" data-cnpj placeholder="00.000.000/0000-00" value="${esc(val)}" ${ro}>`; break;
     case 'tel': inp = `<input id="${id}" name="${f.k}" data-tel value="${esc(val)}" ${ro}>`; break;
     case 'resp': inp = `<input id="${id}" name="${f.k}" list="dl_resp" value="${esc(val)}" ${ro}>`; break;
+    case 'forn': inp = `<input id="${id}" name="${f.k}" list="dl_forn" value="${esc(val)}" ${ro}>`; break;
     default: inp = `<input id="${id}" name="${f.k}" type="${f.t === 'email' ? 'text' : (f.t || 'text')}" value="${esc(val)}" ${ro} ${f.ph ? 'placeholder="' + esc(f.ph) + '"' : ''}>`;
   }
   return `<div class="f ${f.w || ''}" data-fk="${f.k}"><label for="${id}">${esc(f.l)}${rq}</label>${inp}${f.hint ? `<span class="hint">${esc(f.hint)}</span>` : ''}</div>`;
@@ -82,7 +83,7 @@ function readForm(root, fields) {
   return { o, errs };
 }
 function openForm({ title, fields, rec = {}, onSave, size = '', extraBody = '', extraFoot = '', after, ic = 'file-pen' }) {
-  const body = `<form class="fg" autocomplete="off" onsubmit="return false">${fields.map(f => fieldHTML(f, rec[f.k])).join('')}</form>${extraBody}<datalist id="dl_resp">${(cfg().responsaveis || []).map(r => `<option value="${esc(r)}">`).join('')}</datalist>`;
+  const body = `<form class="fg" autocomplete="off" onsubmit="return false">${fields.map(f => fieldHTML(f, rec[f.k])).join('')}</form>${extraBody}<datalist id="dl_resp">${(cfg().responsaveis || []).map(r => `<option value="${esc(r)}">`).join('')}</datalist><datalist id="dl_forn">${[...new Set((cfg().fornecedores || []).map(f => f.nome).concat(S.pagar.map(p => p.fornecedor)).filter(Boolean))].sort().slice(0, 800).map(r => `<option value="${esc(r)}">`).join('')}</datalist>`;
   const m = modal({ title, body, size, ic, foot: `${extraFoot}<button class="btn" data-x>Cancelar</button><button class="btn p" data-save>${icon('save')} Salvar</button>` });
   bindMasks(m.el);
   after && after(m);

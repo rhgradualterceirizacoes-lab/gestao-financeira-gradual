@@ -31,6 +31,23 @@ Este é um controle de acesso local para uso compartilhado do computador. Os dad
 
 Dashboard Executivo · Empresas · Clientes e Contratos · Contas a Receber · Contas a Pagar · Fluxo de Caixa · Faturamento · Notas Fiscais · Prestação de Contas (acompanhamento, controle geral mensal, checklist por contrato) · Benefícios · Folha de Pagamento · FGTS · DCTFWeb e INSS · Certidões · Rescisões Trabalhistas · Gestão de Documentos · Calendário de Obrigações · DRE Gerencial · Indicadores de Desempenho · Relatórios · Plano de Ação (5W2H) · Central de Notificações · Configurações · Backup e Segurança.
 
+## Importação da planilha financeira
+
+Em **Configurações › Importação**, o sistema também aceita a planilha **Controle Financeiro e Fiscal** (abas Listagem, Lançamentos e Medições). O tipo de planilha é reconhecido automaticamente, e há uma prévia com conferência dos vínculos de contratos e um relatório de inconsistências. Cada aba vai para o seu lugar:
+
+| Planilha | Sistema |
+|---|---|
+| Listagem › Empresas do grupo | Empresas (CNPJ) |
+| Listagem › Contratos `CT-…` | Clientes e Contratos (código, CNPJ, serviço, valor mensal, vigência, vencimento, alíquotas, empresa). Os contratos já existentes são atualizados só nos campos vazios. |
+| Listagem › Fornecedores `FORNEC-…` e centros de custo | Cadastro de fornecedores (sugestões em Contas a Pagar) |
+| Listagem › Tipos de despesa e grupos | Categorias de Contas a Pagar e linhas da DRE |
+| Listagem › Contas bancárias | Fluxo de Caixa › Contas bancárias |
+| Lançamentos › Receita | Notas Fiscais + Contas a Receber (retenções ISS/INSS/IRRF/CSRF e recebimento) |
+| Lançamentos › Despesa | Contas a Pagar (com pagamento) |
+| Medições | Faturamento › Medições (medido × faturado) |
+
+As abas de consulta (Dashboard, Receber e Pagar, Pagamentos Diários, Histórico, DRE) são recalculadas pelo sistema. Reimportar uma versão atualizada **não duplica** lançamentos: os registros já importados são atualizados. Lançamentos sem valor (ainda a faturar) não são importados e aparecem no relatório de inconsistências.
+
 ## Regras de importação
 
 - Valores **VERDADEIRO** viram itens marcados e **FALSO** viram itens não marcados. Nenhum item é presumido como atrasado.

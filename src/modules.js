@@ -1,6 +1,7 @@
 /* ===================== MÓDULOS DE CADASTRO (CRUD genérico) ===================== */
 const FORMAS = ['Boleto', 'PIX', 'Transferência', 'Depósito', 'Débito automático', 'Dinheiro', 'Cartão', 'Outro'];
 const CAT_PAGAR = ['Salários', 'Vale-alimentação', 'Vale-transporte', 'Cesta básica', 'FGTS', 'INSS', 'Rescisões trabalhistas', 'Tributos', 'Uniformes', 'EPIs', 'Materiais de limpeza', 'Equipamentos', 'Combustível', 'Manutenção', 'Fornecedores', 'Serviços terceirizados', 'Despesas administrativas', 'Outras despesas'];
+const catsPagar = () => [...new Set(CAT_PAGAR.concat((cfg().tiposDespesa || []).map(t => t.nome)).concat(S.pagar.map(p => p.categoria).filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 const TIPOS_BENEF = ['VA', 'Cesta básica', 'VT', 'Ticket', 'VEM'];
 const TIPOS_CERT = ['FGTS (CRF)', 'Federal (CND)', 'Trabalhista (CNDT)', 'Municipal', 'Estadual', 'Outra'];
 const DOC_ST = ['Pendente', 'Concluído', 'Não aplicável'];
@@ -28,7 +29,8 @@ const MODS = {
       { t: 'sec', l: 'Vigência, valores e faturamento' },
       { k: 'dataInicio', l: 'Data de início', t: 'date', w: 'w3' }, { k: 'dataFim', l: 'Data de encerramento', t: 'date', w: 'w3' }, { k: 'dataBase', l: 'Data-base de reajuste', t: 'date', w: 'w3' }, { k: 'valorMensal', l: 'Valor mensal do contrato', t: 'money', min: 0, w: 'w3' },
       { k: 'qtdColab', l: 'Quantidade de colaboradores', t: 'number', min: 0, w: 'w3' }, { k: 'diaFaturamento', l: 'Dia de faturamento', t: 'number', min: 1, w: 'w3', valid: v => v !== null && (v < 1 || v > 31) ? 'Dia de faturamento entre 1 e 31.' : '' }, { k: 'diaVencimento', l: 'Dia de vencimento da fatura', t: 'number', min: 1, w: 'w3', valid: v => v !== null && (v < 1 || v > 31) ? 'Dia de vencimento entre 1 e 31.' : '' },
-      { k: 'servicos', l: 'Serviços contratados', t: 'textarea', w: 'w12' },
+      { k: 'servicos', l: 'Serviços contratados', t: 'textarea', w: 'w12' }, { k: 'clienteRazao', l: 'Razão social do cliente (tomador)', w: 'w12' },
+      { t: 'sec', l: 'Retenções sobre a nota fiscal (alíquotas do contrato; vazio = não retém)' }, { k: 'aqISS', l: 'ISS %', t: 'number', min: 0, w: 'w3' }, { k: 'aqINSS', l: 'INSS %', t: 'number', min: 0, w: 'w3' }, { k: 'aqIRRF', l: 'IRRF %', t: 'number', min: 0, w: 'w3' }, { k: 'aqCSRF', l: 'CSRF %', t: 'number', min: 0, w: 'w3' },
       { t: 'sec', l: 'Prestação de contas' },
       { k: 'prazoDia', l: 'Prazo (dia do mês)', t: 'number', min: 1, w: 'w3', hint: 'Ex.: 10 = até o dia 10' }, { k: 'mesEntrega', l: 'Mês de entrega', t: 'select', opts: [{ v: 1, l: 'Mês seguinte à competência' }, { v: 0, l: 'Mesmo mês da competência' }], def: 1, blank: false, w: 'w3' },
       { k: 'envio', l: 'Forma de envio dos documentos', t: 'select', opts: ['E-mail', 'Portal', 'Impresso', 'E-mail + impresso', 'Portal + impresso'], w: 'w3' }, { k: 'portal', l: 'Portal de envio (URL)', t: 'url', w: 'w3' },
@@ -57,7 +59,7 @@ const MODS = {
       if (a === 'portal') window.open(r.portal, '_blank', 'noopener');
       if (a === 'arq') { if (await confirmDlg(r.arquivado ? 'Desarquivar este contrato?' : 'Arquivar este contrato? Ele deixará de gerar checklists em novas competências.')) { r.arquivado = !r.arquivado; await save('contratos', r, { desc: (r.arquivado ? 'Arquivado: ' : 'Desarquivado: ') + r.nome }); render(); } }
     },
-    beforeSave: (o, r) => { if (!r.id) o.checklist = novoTemplate(); },
+    beforeSave: (o, r) => { if (!r.id) o.checklist = novoTemplate(); o.aliquotas = { iss: has(o.aqISS) ? o.aqISS / 100 : null, inss: has(o.aqINSS) ? o.aqINSS / 100 : null, irrf: has(o.aqIRRF) ? o.aqIRRF / 100 : null, csrf: has(o.aqCSRF) ? o.aqCSRF / 100 : null }; ['aqISS', 'aqINSS', 'aqIRRF', 'aqCSRF'].forEach(k => delete o[k]); },
     kpis: rows => [['Contratos ativos', rows.filter(r => !r.arquivado && (r.status || 'Ativo') === 'Ativo').length, 'file-check-2', 'var(--verde)'], ['Sem empresa atribuída', rows.filter(r => !r.empresaId).length, 'help-circle', 'var(--warn)'], ['Valor mensal (cadastrado)', fmtBRL(sum(rows.filter(r => !r.arquivado), 'valorMensal')), 'banknote', 'var(--navy)'], ['Com cadastro incompleto', rows.filter(r => camposPendentes(r).length).length, 'alert-circle', 'var(--err)']],
     batch: [{ l: 'Atribuir empresa…', fn: async ids => { const m = modal({ title: 'Atribuir empresa', size: 'sm', body: `<select id="be" style="width:100%">${optList(empOpts())}</select>`, foot: `<button class="btn" data-x>Cancelar</button><button class="btn p" id="beok">Aplicar</button>` }); $('#beok', m.el).onclick = async () => { const v = $('#be', m.el).value; for (const id of ids) { const c = ct(id); c.empresaId = v; await save('contratos', c, { desc: 'Empresa atribuída: ' + c.nome + ' → ' + (empNome(v) || 'nenhuma') }); } m.close(); render(); }; } }]
   },
@@ -77,7 +79,7 @@ const MODS = {
   },
   pagar: {
     titulo: 'Contas a Pagar', store: 'pagar', icon: 'receipt', novo: 'Nova despesa',
-    fields: [fEmp, { k: 'fornecedor', l: 'Fornecedor', req: true, w: 'w4' }, { k: 'categoria', l: 'Categoria', t: 'select', opts: CAT_PAGAR, req: true, w: 'w4' },
+    fields: [fEmp, { k: 'fornecedor', l: 'Fornecedor', req: true, w: 'w4', t: 'forn' }, { k: 'categoria', l: 'Categoria', t: 'select', opts: () => catsPagar(), req: true, w: 'w4' },
       fCt(false), { k: 'centroCusto', l: 'Centro de custo', w: 'w3' }, fComp, { k: 'numDoc', l: 'Nº do documento', w: 'w2' },
       { k: 'descricao', l: 'Descrição', w: 'w8' }, { k: 'formaPagamento', l: 'Forma de pagamento', t: 'select', opts: FORMAS, w: 'w4' },
       { k: 'valor', l: 'Valor', t: 'money', req: true, min: 0, w: 'w3' }, { k: 'juros', l: 'Juros/multa', t: 'money', min: 0, w: 'w3' }, { k: 'descontos', l: 'Descontos', t: 'money', min: 0, w: 'w3' }, { k: 'vencimento', l: 'Data de vencimento', t: 'date', req: true, w: 'w3' },
@@ -86,7 +88,7 @@ const MODS = {
       { k: 'obs', l: 'Observações', t: 'textarea', w: 'w12' }],
     cols: [empCol, { k: 'fornecedor', l: 'Fornecedor' }, { k: 'categoria', l: 'Categoria' }, { k: 'contratoId', l: 'Contrato / rateio', f: r => r.rateio && r.rateio.length ? `<span class="tag nv">Rateio (${r.rateio.length})</span>` : esc(ctNome(r.contratoId) || '—'), v: r => ctNome(r.contratoId), x: r => r.rateio && r.rateio.length ? r.rateio.map(x => ctNome(x.contratoId) + ' ' + x.pct + '%').join('; ') : ctNome(r.contratoId) }, compCol, { k: 'descricao', l: 'Descrição', f: r => esc(r.descricao || '') + (r.parcela ? ` <span class="tag">${esc(r.parcela)}</span>` : '') }, mCol('valor', 'Valor', r => CALC.pag(r).valor), mCol('pago', 'Pago', r => CALC.pag(r).pago), dCol('vencimento', 'Vencimento'), dCol('ultimo', 'Pagamento'), stCol('st', 'Status', r => CALC.pag(r).st)],
     foot: { valor: sumFoot(r => CALC.pag(r).valor), pago: sumFoot(r => CALC.pag(r).pago) },
-    filtros: [{ k: 'st', l: 'Status', opts: ['A vencer', 'Parcial', 'Vencido', 'Pago', 'Cancelado'], get: r => CALC.pag(r).st }, { k: 'cat', l: 'Categoria', opts: CAT_PAGAR, get: r => r.categoria }],
+    filtros: [{ k: 'st', l: 'Status', opts: ['A vencer', 'Parcial', 'Vencido', 'Pago', 'Cancelado'], get: r => CALC.pag(r).st }, { k: 'cat', l: 'Categoria', opts: () => catsPagar(), get: r => r.categoria }],
     actions: r => `<button class="btn sm" data-act="baixa" title="Registrar pagamento">${icon('badge-dollar-sign')}</button><button class="btn sm" data-act="rateio" title="Rateio entre contratos">${icon('split')}</button><button class="btn sm" data-act="hist" title="Histórico e comprovantes">${icon('history')}</button><button class="btn sm" data-act="dup" title="Duplicar para próxima competência">${icon('copy')}</button>`,
     onAct: async (a, r) => { if (a === 'baixa') baixaDlg('pagar', r); if (a === 'rateio') rateioDlg(r); if (a === 'hist') histFinDlg('pagar', r);
       if (a === 'dup') { const n = Object.assign({}, r, { id: null, pagamentos: [], comp: compAdd(r.comp, 1), vencimento: r.vencimento ? compAdd(r.vencimento.slice(0, 7), 1) + r.vencimento.slice(7) : '', status: '', criadoEm: null }); delete n.parcela; await save('pagar', n, { desc: 'Duplicada despesa ' + (r.fornecedor || '') }); toast('Despesa duplicada para ' + fmtComp(n.comp), 'ok'); render(); } },
@@ -105,7 +107,7 @@ const MODS = {
     titulo: 'Notas Fiscais', store: 'notas', icon: 'file-text', novo: 'Registrar nota fiscal',
     fields: [fEmp, fCt(), fComp, { k: 'numero', l: 'Número da NF', w: 'w2' }, { k: 'serie', l: 'Série', w: 'w2' }, { k: 'dataEmissao', l: 'Data de emissão', t: 'date', w: 'w3' }, { k: 'vencimento', l: 'Vencimento', t: 'date', w: 'w3' },
       { k: 'valorBruto', l: 'Valor bruto', t: 'money', req: true, min: 0, w: 'w4' }, { k: 'status', l: 'Situação', t: 'select', opts: ['Pendente', 'Emitida', 'Enviada', 'Cancelada', 'Substituída'], def: 'Pendente', req: true, w: 'w4' }, { k: 'substituidaPor', l: 'Substituída por (nº)', w: 'w4' },
-      { t: 'sec', l: 'Retenções tributárias' }, { k: 'iss', l: 'ISS', t: 'money', w: 'w2' }, { k: 'inss', l: 'INSS', t: 'money', w: 'w2' }, { k: 'irrf', l: 'IRRF', t: 'money', w: 'w2' }, { k: 'pis', l: 'PIS', t: 'money', w: 'w2' }, { k: 'cofins', l: 'COFINS', t: 'money', w: 'w2' }, { k: 'csll', l: 'CSLL', t: 'money', w: 'w2' },
+      { t: 'sec', l: 'Retenções tributárias' }, { k: 'iss', l: 'ISS', t: 'money', w: 'w2' }, { k: 'inss', l: 'INSS', t: 'money', w: 'w2' }, { k: 'irrf', l: 'IRRF', t: 'money', w: 'w2' }, { k: 'csrf', l: 'CSRF (PIS/COFINS/CSLL)', t: 'money', w: 'w2' }, { k: 'pis', l: 'PIS', t: 'money', w: 'w2' }, { k: 'cofins', l: 'COFINS', t: 'money', w: 'w2' }, { k: 'csll', l: 'CSLL', t: 'money', w: 'w2' },
       { t: 'sec', l: 'Boleto e envio' }, { k: 'boletoNum', l: 'Nº do boleto', w: 'w3' }, { k: 'boletoStatus', l: 'Boleto', t: 'select', opts: ['Não aplicável', 'Pendente', 'Emitido', 'Enviado'], w: 'w3' }, { k: 'dataEnvio', l: 'Data de envio', t: 'date', w: 'w3' }, { k: 'meioEnvio', l: 'Meio de envio', t: 'select', opts: ['E-mail', 'Portal', 'WhatsApp', 'Impresso'], w: 'w3' },
       { k: 'obs', l: 'Observações', t: 'textarea', w: 'w12' }],
     cols: [empCol, ctCol, compCol, { k: 'numero', l: 'NF', f: r => esc(r.numero || '—') + (r.anexos && r.anexos.length ? ' ' + icon('paperclip') : '') }, dCol('dataEmissao', 'Emissão'), mCol('valorBruto', 'Bruto'), mCol('ret', 'Retenções', r => CALC.nf(r).ret), mCol('liq', 'Líquido', r => CALC.nf(r).liquido), dCol('vencimento', 'Venc.'), stCol('boletoStatus', 'Boleto'), dCol('dataEnvio', 'Enviada em'), stCol()],
@@ -187,6 +189,17 @@ const MODS = {
     onAct: (a, r) => { if (a === 'anexo') anexosDlg('rescisoes', r, { categoria: 'Rescisões Trabalhistas' }); if (a === 'ck') refletirChecklist('rescisao', r); },
     beforeSave: (o) => { if (!o.empresaId && o.contratoId) o.empresaId = (ct(o.contratoId) || {}).empresaId || ''; }
   },
+  medicoes: {
+    titulo: 'Medições', store: 'medicoes', icon: 'ruler', novo: 'Nova medição',
+    fields: [fEmp, fCt(), fComp, { k: 'base', l: 'Valor base contratual', t: 'money', min: 0, w: 'w3', def: null }, { k: 'reajuste', l: 'Reajuste retroativo', t: 'money', w: 'w3' }, { k: 'extras', l: 'Serviços extraordinários', t: 'money', min: 0, w: 'w3' }, { k: 'glosas', l: 'Glosas / descontos', t: 'money', min: 0, w: 'w3' },
+      { k: 'descExtras', l: 'Descrição dos serviços extras', w: 'w6' }, { k: 'motivo', l: 'Motivo da glosa', w: 'w6' }, { k: 'status', l: 'Status da medição', t: 'select', opts: ['Em elaboração', 'Enviada ao cliente', 'Aprovada', 'Contestada'], def: 'Em elaboração', w: 'w4' }, { k: 'dataAprovacao', l: 'Data de aprovação', t: 'date', w: 'w4' }, { k: 'nf', l: 'Nº NF emitida', w: 'w4' }, { k: 'obs', l: 'Observações', t: 'textarea', w: 'w12' }],
+    cols: [empCol, ctCol, compCol, mCol('base', 'Base'), mCol('extras', 'Extras'), mCol('glosas', 'Glosas'), mCol('medido', 'Medido', r => CALC.med(r).medido), mCol('fat', 'Faturado', r => CALC.med(r).faturado), mCol('dif', 'Diferença', r => CALC.med(r).dif), stCol('status', 'Status'), stCol('sit', 'Situação', r => CALC.med(r).sit)],
+    foot: { base: sumFoot('base'), medido: sumFoot(r => CALC.med(r).medido), fat: sumFoot(r => CALC.med(r).faturado), dif: sumFoot(r => CALC.med(r).dif) },
+    filtros: [{ k: 'sit', l: 'Situação', opts: ['OK', 'Faturar diferença', 'Não faturado', 'Faturado a maior'], get: r => CALC.med(r).sit }, { k: 'status', l: 'Status', opts: ['Em elaboração', 'Enviada ao cliente', 'Aprovada', 'Contestada'], get: r => r.status }],
+    afterRender: m => { const c = $('[name=contratoId]', m.el), b = $('[name=base]', m.el); if (c && b) c.addEventListener('change', () => { const x = ct(c.value); if (x && !b.value && has(x.valorMensal)) b.value = maskMoneyStr(x.valorMensal); }); },
+    beforeSave: (o) => { if (!o.empresaId && o.contratoId) o.empresaId = (ct(o.contratoId) || {}).empresaId || ''; if (!has(o.base) && o.contratoId) o.base = (ct(o.contratoId) || {}).valorMensal ?? null; o.medido = round2(num(o.base) + num(o.reajuste) + num(o.extras) - num(o.glosas)); },
+    kpis: rows => { const c = rows.map(CALC.med); return [['Valor medido', fmtBRL(sum(c, 'medido')), 'ruler', 'var(--navy)'], ['Faturado', fmtBRL(sum(c, 'faturado')), 'receipt-text', 'var(--verde)'], ['Diferença a faturar', fmtBRL(sum(c.filter(x => x.dif > 0.009), 'dif')), 'alert-triangle', 'var(--warn)'], ['Não faturadas', c.filter(x => x.sit === 'Não faturado').length, 'file-x', 'var(--err)']]; }
+  },
   planos: {
     titulo: 'Plano de Ação — 5W2H', store: 'planos', icon: 'target', noComp: true, novo: 'Novo plano de ação',
     fields: [{ k: 'problema', l: 'Problema identificado', req: true, w: 'w12', t: 'textarea' }, { t: 'sec', l: '5W2H' },
@@ -260,6 +273,7 @@ function editRec(key, r) {
   const M = MODS[key]; const isNew = !r.id;
   const fields = M.fields.filter(f => !(f.novoOnly && !isNew));
   if (S.competencias.find(c => c.id === r.comp && c.status === 'Encerrada') && !isNew) toast('Atenção: a competência ' + fmtComp(r.comp) + ' está encerrada.', 'warn');
+  if (key === 'contratos' && r.aliquotas) { const a = r.aliquotas, pct = v => has(v) ? round2(v * 100 * 1000) / 1000 : null; Object.assign(r, { aqISS: pct(a.iss), aqINSS: pct(a.inss), aqIRRF: pct(a.irrf), aqCSRF: pct(a.csrf) }); }
   openForm({ title: (isNew ? (M.novo || 'Novo registro') : 'Editar — ' + M.titulo), fields, rec: r, size: 'lg', ic: M.icon,
     after: m => { M.afterRender && M.afterRender(m, r); },
     onSave: async o => {

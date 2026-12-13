@@ -1,6 +1,6 @@
 /* ===================== NÚCLEO: utilitários, banco local, estado ===================== */
 'use strict';
-const APP = { nome: 'GESTÃO FINANCEIRA 360°', sub: 'GRADUAL & CORIN', versao: '1.0.0', schema: 1 };
+const APP = { nome: 'GESTÃO FINANCEIRA 360°', sub: 'GRADUAL & CORIN', versao: '1.1.0', schema: 2 };
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MES3 = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const $ = (s, r = document) => r.querySelector(s);
@@ -43,7 +43,7 @@ const STATUS8 = ['Não iniciado', 'Pendente', 'Em andamento', 'Em conferência',
 const stClass = s => ({ 'Concluído': 'ok', 'Enviado': 'g', 'Pago': 'ok', 'Recebido': 'ok', 'Regularizado': 'ok', 'Válida': 'ok', 'Emitida': 'info', 'Ativo': 'ok', 'Paga': 'ok',
   'Pendente': 'warn', 'Em andamento': 'info', 'Em conferência': 'nv', 'Atrasado': 'err', 'Vencido': 'err', 'Vencida': 'err', 'Em atraso': 'err', 'Cancelada': 'err', 'Cancelado': 'err',
   'Parcial': 'warn', 'A vencer': 'info', 'Aberto': 'info', 'Em aberto': 'info', 'Renegociado': 'nv', 'Substituída': 'nv', 'Próxima do vencimento': 'warn', 'Arquivado': '', 'Encerrado': '',
-  'Suspenso': 'warn', 'Em implantação': 'info', 'Aberta': 'ok', 'Encerrada': '', 'Alta': 'err', 'Média': 'warn', 'Baixa': 'info', 'Crítica': 'err', 'Não aplicável': '', 'Não iniciado': '', 'Gerência': 'g', 'Administrativo': 'nv' }[s] || '');
+  'Suspenso': 'warn', 'Em implantação': 'info', 'Aberta': 'ok', 'Encerrada': '', 'Alta': 'err', 'Média': 'warn', 'Baixa': 'info', 'Crítica': 'err', 'OK': 'ok', 'Faturar diferença': 'warn', 'Não faturado': 'err', 'Faturado a maior': 'nv', 'Aprovada': 'ok', 'Enviada ao cliente': 'info', 'Em elaboração': '', 'Contestada': 'err', 'Não aplicável': '', 'Não iniciado': '', 'Gerência': 'g', 'Administrativo': 'nv' }[s] || '');
 const tag = s => s ? `<span class="tag ${stClass(s)}">${esc(s)}</span>` : '<span class="muted">—</span>';
 
 /* ---------- Checklist padrão (8 categorias) ---------- */
@@ -62,7 +62,7 @@ const novoTemplate = () => CK_PADRAO.map(([code, desc]) => ({ code, cat: +code.s
 const OBRIG = { obrigatorio: 'Obrigatório', quando_necessario: 'Somente quando necessário', dispensado: 'Dispensado' };
 
 /* ---------- Banco local (IndexedDB) ---------- */
-const STORES = ['empresas', 'contratos', 'competencias', 'prestacoes', 'controle', 'receber', 'pagar', 'notas', 'beneficios', 'folha', 'fgts', 'dctf', 'certidoes', 'rescisoes', 'contas', 'transferencias', 'planos', 'documentos', 'log', 'config', 'importacoes'];
+const STORES = ['empresas', 'contratos', 'competencias', 'prestacoes', 'controle', 'receber', 'pagar', 'notas', 'beneficios', 'folha', 'fgts', 'dctf', 'certidoes', 'rescisoes', 'contas', 'transferencias', 'medicoes', 'planos', 'documentos', 'log', 'config', 'importacoes'];
 const DB = {
   db: null, nome: 'gestao_financeira_360',
   open() {

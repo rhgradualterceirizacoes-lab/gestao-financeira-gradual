@@ -30,7 +30,8 @@ const CALC = {
     const ultimo = (p.pagamentos || []).map(x => x.data).sort().pop() || '';
     return { valor, pago, saldo, st, ultimo };
   },
-  nf(n) { const ret = ['iss', 'inss', 'irrf', 'pis', 'cofins', 'csll'].reduce((a, k) => a + num(n[k]), 0); return { ret: round2(ret), liquido: round2(num(n.valorBruto) - ret) }; },
+  nf(n) { const ret = ['iss', 'inss', 'irrf', 'csrf', 'pis', 'cofins', 'csll'].reduce((a, k) => a + num(n[k]), 0); return { ret: round2(ret), liquido: round2(num(n.valorBruto) - ret) }; },
+  med(m) { const medido = has(m.medido) ? num(m.medido) : round2(num(m.base) + num(m.reajuste) + num(m.extras) - num(m.glosas)); const fat = round2(sum(S.notas.filter(n => n.contratoId === m.contratoId && n.comp === m.comp && !['Cancelada', 'Substituída'].includes(n.status)), 'valorBruto')); const dif = round2(medido - fat) || 0; return { medido, faturado: fat, dif, sit: !fat ? 'Não faturado' : Math.abs(dif) < 0.01 ? 'OK' : dif > 0 ? 'Faturar diferença' : 'Faturado a maior' }; },
   cert(c) {
     if (!c.validade) return { dias: null, st: 'Sem validade' };
     const d = daysBetween(today(), c.validade);
@@ -95,13 +96,14 @@ function despesaPorContrato(p) { // retorna [{contratoId, valor}] de acordo com 
   return [{ contratoId: p.contratoId || '', valor: base }];
 }
 /* ---------- DRE gerencial ---------- */
+const grupoTipo = cat => ((cfg().tiposDespesa || []).find(t => norm(t.nome) === norm(cat)) || {}).grupo || '';
 const DRE_MAP = { 'Salários': 'salarios', 'Rescisões trabalhistas': 'salarios', 'FGTS': 'encargos', 'INSS': 'encargos', 'Vale-alimentação': 'beneficios', 'Vale-transporte': 'beneficios', 'Cesta básica': 'beneficios',
   'Uniformes': 'materiais', 'EPIs': 'materiais', 'Materiais de limpeza': 'materiais', 'Equipamentos': 'materiais', 'Combustível': 'operacionais', 'Manutenção': 'operacionais', 'Fornecedores': 'operacionais', 'Serviços terceirizados': 'operacionais', 'Outras despesas': 'operacionais', 'Tributos': 'tributos', 'Despesas administrativas': 'administrativas' };
-const DRE_LINHAS = [['bruta', 'Receita bruta'], ['deducoes', '(−) Deduções e tributos sobre faturamento'], ['liquida', '= Receita líquida'], ['salarios', '(−) Custos com salários'], ['encargos', '(−) Encargos trabalhistas'], ['beneficios', '(−) Benefícios'], ['materiais', '(−) Materiais e equipamentos'], ['operacionais', '(−) Custos operacionais'], ['administrativas', '(−) Despesas administrativas rateadas'], ['resultado', '= Resultado operacional'], ['margem', 'Margem operacional']];
+const DRE_LINHAS = [['bruta', 'Receita bruta'], ['deducoes', '(−) Deduções e tributos sobre faturamento'], ['liquida', '= Receita líquida'], ['salarios', '(−) Custos com salários'], ['encargos', '(−) Encargos trabalhistas'], ['beneficios', '(−) Benefícios'], ['materiais', '(−) Materiais e equipamentos'], ['operacionais', '(−) Custos operacionais'], ['administrativas', '(−) Despesas administrativas rateadas'], ['resultado', '= Resultado operacional'], ['margem', 'Margem operacional'], ['financeiras', '(−) Despesas financeiras (empréstimos, juros, tarifas, distribuição)'], ['investimentos', '(−) Investimentos (aquisição de bens)'], ['resultadoFinal', '= Resultado após financeiro e investimentos']];
 function dre({ comps, empresaId = UI.empresa, contratoId = '', agrupar = 'contrato' }) {
   const inC = c => comps.includes(c);
   const grp = {}; const key = (cid, eid) => agrupar === 'empresa' ? (eid || '—') : agrupar === 'total' ? 'TOTAL' : (cid || '—');
-  const G = k => grp[k] = grp[k] || { bruta: 0, deducoes: 0, salarios: 0, encargos: 0, beneficios: 0, materiais: 0, operacionais: 0, administrativas: 0 };
+  const G = k => grp[k] = grp[k] || { bruta: 0, deducoes: 0, salarios: 0, encargos: 0, beneficios: 0, materiais: 0, operacionais: 0, administrativas: 0, financeiras: 0, investimentos: 0 };
   S.receber.filter(r => inC(r.comp) && r.status !== 'Cancelado').forEach(r => {
     const eid = recEmp(r); if (empresaId ? eid !== empresaId : !empOk(eid)) return; if (contratoId && r.contratoId !== contratoId) return;
     const g = G(key(r.contratoId, eid)); g.bruta += num(r.valorBruto); g.deducoes += num(r.retencoes) + num(r.descontos);
@@ -109,11 +111,11 @@ function dre({ comps, empresaId = UI.empresa, contratoId = '', agrupar = 'contra
   S.pagar.filter(p => inC(p.comp) && p.status !== 'Cancelado').forEach(p => {
     despesaPorContrato(p).forEach(d => {
       const eid = p.empresaId || (ct(d.contratoId) || {}).empresaId || ''; if (empresaId ? eid !== empresaId : !empOk(eid)) return; if (contratoId && d.contratoId !== contratoId) return;
-      const linha = DRE_MAP[p.categoria] || 'operacionais';
+      const linha = DRE_MAP[p.categoria] || (typeof GRUPO_DRE !== 'undefined' && GRUPO_DRE[norm(p.grupo || grupoTipo(p.categoria)).toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim()]) || 'operacionais';
       const g = G(key(d.contratoId, eid)); if (linha === 'tributos') g.deducoes += d.valor; else g[linha] += d.valor;
     });
   });
-  Object.values(grp).forEach(g => { g.liquida = g.bruta - g.deducoes; const custos = g.salarios + g.encargos + g.beneficios + g.materiais + g.operacionais + g.administrativas; g.custos = custos; g.resultado = g.liquida - custos; g.margem = g.liquida ? g.resultado / g.liquida * 100 : null; });
+  Object.values(grp).forEach(g => { g.liquida = g.bruta - g.deducoes; const custos = g.salarios + g.encargos + g.beneficios + g.materiais + g.operacionais + g.administrativas; g.custos = custos; g.resultado = g.liquida - custos; g.margem = g.liquida ? g.resultado / g.liquida * 100 : null; g.resultadoFinal = g.resultado - g.financeiras - g.investimentos; });
   return grp;
 }
 /* ---------- Fluxo de caixa ---------- */
