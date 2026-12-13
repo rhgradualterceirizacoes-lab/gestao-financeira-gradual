@@ -283,7 +283,7 @@ body.collapsed #side .brand.has-logo .logo{display:grid}
 <script>
 /* ===================== NÚCLEO: utilitários, banco local, estado ===================== */
 'use strict';
-const APP = { nome: 'GESTÃO FINANCEIRA 360°', sub: 'GRADUAL & CORIN', versao: '1.1.0', schema: 2 };
+const APP = { nome: 'GESTÃO FINANCEIRA 360°', sub: 'GRADUAL & CORIN', versao: '1.2.0', schema: 3 };
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MES3 = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const $ = (s, r = document) => r.querySelector(s);
@@ -345,7 +345,7 @@ const novoTemplate = () => CK_PADRAO.map(([code, desc]) => ({ code, cat: +code.s
 const OBRIG = { obrigatorio: 'Obrigatório', quando_necessario: 'Somente quando necessário', dispensado: 'Dispensado' };
 
 /* ---------- Banco local (IndexedDB) ---------- */
-const STORES = ['empresas', 'contratos', 'competencias', 'prestacoes', 'controle', 'receber', 'pagar', 'notas', 'beneficios', 'folha', 'fgts', 'dctf', 'certidoes', 'rescisoes', 'contas', 'transferencias', 'medicoes', 'planos', 'documentos', 'log', 'config', 'importacoes'];
+const STORES = ['empresas', 'contratos', 'competencias', 'prestacoes', 'controle', 'receber', 'pagar', 'notas', 'beneficios', 'folha', 'fgts', 'dctf', 'certidoes', 'rescisoes', 'contas', 'transferencias', 'medicoes', 'planos', 'documentos', 'log', 'config', 'importacoes', 'produtos', 'estmov', 'epis'];
 const DB = {
   db: null, nome: 'gestao_financeira_360',
   open() {
@@ -1016,6 +1016,11 @@ function notificacoes() {
   S.certidoes.forEach(c => { if (!empOk(c.empresaId)) return; const k = CALC.cert(c); if (k.dias === null) return; if (k.dias < 0) push('ce-' + c.id + c.validade, 'err', 'Certidão vencida', `${c.tipo} · ${empNome(c.empresaId)} · venceu em ${fmtDate(c.validade)}`, `certidoes?id=${c.id}`, c.validade); else { const lim = (C.alertasCert || []).filter(a => k.dias <= a).sort((a, b) => a - b)[0]; if (lim !== undefined) push('cw-' + c.id + c.validade + lim, k.dias <= 7 ? 'err' : 'warn', 'Certidão próxima do vencimento', `${c.tipo} · ${empNome(c.empresaId)} · vence em ${k.dias} dia(s) (${fmtDate(c.validade)}) · alerta de ${lim} dias`, `certidoes?id=${c.id}`, c.validade); } });
   S.contratos.forEach(c => { if (c.arquivado || !c.dataFim || (!empOk(c.empresaId))) return; const d = daysBetween(t, c.dataFim); if (d >= 0 && d <= C.alertaContrato) push('ct-' + c.id + c.dataFim, 'warn', 'Contrato próximo do encerramento', `${c.nome} encerra em ${fmtDate(c.dataFim)} (${d} dia(s))`, `contratos?id=${c.id}`, c.dataFim); });
   S.planos.forEach(p => { if (!empOk(recEmp(p))) return; if (p.status !== 'Concluído' && p.status !== 'Cancelado' && p.prazo && p.prazo < t) push('pl-' + p.id + p.prazo, 'err', 'Plano de ação atrasado', `${p.oque || p.problema} · resp. ${p.quem || '—'} · prazo ${fmtDate(p.prazo)}`, `planos?id=${p.id}`, p.prazo); });
+  if (typeof estCalc === 'function' && can('estoque') && S.produtos.length) {
+    estCalc();
+    S.produtos.forEach(p => { if (p.status === 'Inativo' || !has(p.minimo)) return; const e = estDe(p.id); if (!e.inv) return; if (e.sit === 'Sem estoque' || e.sit === 'Abaixo do mínimo') push('es-' + p.id + '-' + e.saldo, e.sit === 'Sem estoque' ? 'err' : 'warn', 'Estoque abaixo do mínimo', `${p.codigo ? p.codigo + ' – ' : ''}${p.nome}: saldo ${fmtNum(e.saldo)} ${p.unidade || ''} (mínimo ${fmtNum(p.minimo)}) · comprar ${fmtNum(e.comprar)}`, 'estoque?tab=compras', t); });
+    S.epis.forEach(x => { if (x.contratoId && !empOk(recEmp(x))) return; const c = epiCalc(x); if (c.sit === 'Vencido' || c.sit === 'Urgente') push('ep-' + x.id + c.prox, c.sit === 'Vencido' ? 'err' : 'warn', c.sit === 'Vencido' ? 'Troca de EPI vencida' : 'Troca de EPI em até 15 dias', `${x.colaborador} · ${epiNome(x)} · ${ctNome(x.contratoId) || x.posto || ''} · troca em ${fmtDate(c.prox)}`, 'estoque?tab=epis', c.prox); });
+  }
   return out.sort((a, b) => (a.lida - b.lida) || (a.nivel === b.nivel ? 0 : a.nivel === 'err' ? -1 : 1) || String(a.data).localeCompare(String(b.data)));
 }
 
@@ -1761,7 +1766,7 @@ function camposPendentes(c) {
 function crudView(key, host, opt = {}) {
   const M = MODS[key];
   const F = UI.f[key] = UI.f[key] || {};
-  const base = () => S[M.store].filter(r => (M.store === 'certidoes' || M.store === 'dctf' ? empOk(r.empresaId) : matchEmp(r))).filter(r => M.noComp || matchComp(r)).filter(r => !opt.filter || opt.filter(r));
+  const base = () => S[M.store].filter(r => (M.grupo ? (!r.contratoId || matchEmp(r)) : M.store === 'certidoes' || M.store === 'dctf' ? empOk(r.empresaId) : matchEmp(r))).filter(r => M.noComp || matchComp(r)).filter(r => !opt.filter || opt.filter(r));
   const filtrar = () => {
     let rows = base();
     if (F.ct) rows = rows.filter(r => r.contratoId === F.ct || (r.rateio || []).some(x => x.contratoId === F.ct) || (key === 'contratos' && r.id === F.ct));
@@ -1772,7 +1777,7 @@ function crudView(key, host, opt = {}) {
   };
   host.innerHTML = `${opt.hideKpis ? '' : '<div class="kpis" id="ck_kpis" style="margin-bottom:14px"></div>'}
   <div class="toolbar"><div class="gsearch"><i data-lucide="search"></i><input id="ck_q" placeholder="Buscar…" value="${esc(F.q || '')}"></div>
-  ${key !== 'contratos' && M.store !== 'certidoes' && M.store !== 'dctf' ? `<select id="ck_ct" style="max-width:230px">${optList(ctOpts('Todos os contratos', true), F.ct)}</select>` : ''}
+  ${key !== 'contratos' && key !== 'produtos' && M.store !== 'certidoes' && M.store !== 'dctf' ? `<select id="ck_ct" style="max-width:230px">${optList(ctOpts('Todos os contratos', true), F.ct)}</select>` : ''}
   ${(M.filtros || []).map(f => `<select data-fl="${f.k}"><option value="">${esc(f.l)}: todos</option>${optList(typeof f.opts === 'function' ? f.opts() : f.opts, F[f.k])}</select>`).join('')}
   <span class="sp"></span><span id="ck_batch"></span>${exportMenu()}<button class="btn p" id="ck_new">${icon('plus')} ${esc(M.novo || 'Novo')}</button></div><div id="ck_tbl"></div>`;
   const draw = () => {
@@ -2917,7 +2922,7 @@ V.importacao = host => {
   <div class="drop" id="idz">${icon('file-spreadsheet')}<div><b>Selecione ou arraste o arquivo .xlsx</b></div><input type="file" id="ixf" accept=".xlsx,.xlsm,.xls,.xlsb" hidden></div>
   ${typeof ORIGINAL_XLSX_B64 !== 'undefined' ? `<div class="row" style="margin-top:12px"><span class="muted small">ou</span><button class="btn n" id="iemb">${icon('database')} Usar a planilha original incorporada (${esc(ORIGINAL_XLSX_NOME)})</button></div>` : ''}</div>`;
   refreshIcons(host);
-  const go2 = (buf, nome) => { if (!libOk('XLSX')) return toast('Biblioteca SheetJS não carregada — é necessária conexão com a internet para importar planilhas.', 'err', 6000); try { const wb = XLSX.read(buf, { type: 'array' }); if (IMPF.detect(wb)) return importFinPreview(IMPF.parse(wb, nome)); const res = IMP.parse(wb, nome); importPreview(res); } catch (e) { console.error(e); toast('Não foi possível ler o arquivo: ' + esc(e.message), 'err', 6000); } };
+  const go2 = (buf, nome) => { if (!libOk('XLSX')) return toast('Biblioteca SheetJS não carregada — é necessária conexão com a internet para importar planilhas.', 'err', 6000); try { const wb = XLSX.read(buf, { type: 'array' }); if (IMPE.detect(wb)) return IMPE.preview(IMPE.parse(wb, nome)); if (IMPF.detect(wb)) return importFinPreview(IMPF.parse(wb, nome)); const res = IMP.parse(wb, nome); importPreview(res); } catch (e) { console.error(e); toast('Não foi possível ler o arquivo: ' + esc(e.message), 'err', 6000); } };
   const dz = $('#idz', host), fi = $('#ixf', host); dz.onclick = () => fi.click();
   fi.onchange = async () => { const f = fi.files[0]; if (f) go2(await f.arrayBuffer(), f.name); };
   dz.ondragover = e => { e.preventDefault(); dz.classList.add('hv'); }; dz.ondragleave = () => dz.classList.remove('hv');
@@ -3083,6 +3088,472 @@ async function gerarDemo() {
   toast(`Modo demonstração: ${R.length + P.length + N.length + B.length + FG.length + D.length} lançamentos fictícios gerados.`, 'warn', 6000); renderShell(); go('dashboard');
 }
 
+/* ===================== ESTOQUE E COMPRAS ===================== */
+/* Estoque único do grupo. Saldo = último inventário (contagem) + movimentações posteriores. */
+const EST_TIPOS = [
+  { v: 'Entrada (compra/NF)', s: 1 }, { v: 'Devolução ao estoque', s: 1 },
+  { v: 'Saída para contrato', s: -1 }, { v: 'Transferência', s: -1 }, { v: 'Descarte', s: -1 }, { v: 'Ajuste (perda/avaria)', s: -1 },
+  { v: 'Inventário (contagem)', s: 0 }
+];
+const EST_INV = 'Inventário (contagem)';
+const estSinal = t => (EST_TIPOS.find(x => x.v === t) || { s: 0 }).s;
+const EST_CLASSES = ['UNIFORME', 'EPI', 'MATERIAL DE LIMPEZA', 'MATERIAL DE ESCRITÓRIO', 'SINALIZAÇÃO', 'EQUIPAMENTO'];
+const EST_PERIOD = ['Sob demanda', 'Uso único', '30 dias – Mensal', '90 dias – Trimestral', '180 dias – Semestral', '365 dias – Anual', '730 dias – Bienal', '1095 dias – Trienal', '1825 dias – Quinquenal'];
+const periodDias = t => { const m = String(t || '').match(/(\d+)\s*dias?/i); return m ? +m[1] : null; };
+const prod = id => S.produtos.find(p => p.id === id);
+const prodNome = id => { const p = prod(id); return p ? (p.codigo ? p.codigo + ' – ' : '') + (p.nome || '(sem nome)') : ''; };
+const prodOpts = () => S.produtos.filter(p => p.status !== 'Inativo').slice().sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR')).map(p => ({ v: p.id, l: (p.nome || '(sem nome)') + (p.codigo ? ' · ' + p.codigo : '') + (p.unidade ? ' (' + p.unidade + ')' : '') }));
+const ordMov = m => (m.data || '') + '|' + String(m.criadoEm || 0).padStart(15, '0');
+
+let EST = null; // cache de saldos por render
+function estCalc() {
+  const map = new Map();
+  S.produtos.forEach(p => map.set(p.id, { saldo: 0, ent: 0, sai: 0, inv: null, movs: 0 }));
+  S.estmov.slice().sort((a, b) => ordMov(a) < ordMov(b) ? -1 : 1).forEach(m => {
+    const x = map.get(m.produtoId); if (!x) return; const q = num(m.qtd); x.movs++;
+    if (m.tipo === EST_INV) { x.saldo = q; x.inv = m; x.ent = 0; x.sai = 0; return; }
+    const s = estSinal(m.tipo); x.saldo += s * q; if (s > 0) x.ent += q; else if (s < 0) x.sai += q;
+  });
+  map.forEach((x, id) => {
+    const p = prod(id) || {}; const min = has(p.minimo) ? num(p.minimo) : null;
+    x.valor = round2(Math.max(0, x.saldo) * num(p.valorUnit));
+    x.sit = !x.inv ? 'Sem inventário' : x.saldo <= 0 ? 'Sem estoque' : min !== null && x.saldo < min ? 'Abaixo do mínimo' : 'OK';
+    x.comprar = x.inv && min !== null && x.saldo < min ? round2(min - Math.max(0, x.saldo)) : 0;
+  });
+  EST = map; return map;
+}
+const estDe = id => (EST || estCalc()).get(id) || { saldo: 0, ent: 0, sai: 0, inv: null, valor: 0, sit: 'Sem inventário', comprar: 0 };
+const movValor = m => round2(num(m.qtd) * num(has(m.valorUnit) ? m.valorUnit : (prod(m.produtoId) || {}).valorUnit));
+const movDestino = m => ctNome(m.contratoId) || m.destino || '';
+/* EPIs por colaborador — periodicidades padrão contam em meses (90 dias = 3 meses), como na planilha */
+const PER_MESES = { 30: 1, 60: 2, 90: 3, 120: 4, 180: 6, 365: 12, 730: 24, 1095: 36, 1460: 48, 1825: 60 };
+function somaPeriodo(iso, dias) { const mm = PER_MESES[dias]; if (!mm) return addDays(iso, dias); const d = parseDate(iso); const dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + mm); const ult = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); d.setDate(Math.min(dia, ult)); return isoLocal(d); }
+function epiCalc(e) {
+  const p = prod(e.produtoId) || {};
+  const per = has(e.periodicidadeDias) ? num(e.periodicidadeDias) : periodDias(p.periodicidade);
+  const prox = e.dataEntrega && per ? somaPeriodo(e.dataEntrega, per) : '';
+  const dias = prox ? daysBetween(today(), prox) : null;
+  const chave = norm(e.colaborador || '') + '|' + (e.produtoId || norm(e.produtoTxt || ''));
+  const novo = S.epis.some(x => x !== e && norm(x.colaborador || '') + '|' + (x.produtoId || norm(x.produtoTxt || '')) === chave && (x.dataEntrega || '') > (e.dataEntrega || ''));
+  const sit = novo ? 'Substituída' : dias === null ? 'Sem prazo' : dias < 0 ? 'Vencido' : dias <= 15 ? 'Urgente' : dias <= 30 ? 'Atenção' : 'OK';
+  return { per, prox, dias, sit };
+}
+const epiNome = e => prodNome(e.produtoId) || e.produtoTxt || '';
+const estCatPagar = classe => { const c = catsPagar(); const n = IMP.normI(classe || ''); const tenta = rx => c.find(x => rx.test(IMP.normI(x))); return (/UNIFORME/.test(n) && tenta(/UNIFORME/)) || (/EPI/.test(n) && (tenta(/\bEPI/) || tenta(/UNIFORME/))) || (/LIMPEZA/.test(n) && tenta(/LIMPEZA/)) || (/ESCRIT/.test(n) && (tenta(/ESCRIT/) || tenta(/ADMINISTRAT/))) || (/EQUIP/.test(n) && tenta(/EQUIPAMENTO/)) || tenta(/^FORNECEDORES$/) || 'Fornecedores'; };
+
+/* ---------- Cadastros (CRUD genérico) ---------- */
+const prodCol = { k: 'produtoId', l: 'Produto', f: r => esc(prodNome(r.produtoId) || r.produtoTxt || '—'), v: r => prodNome(r.produtoId) || r.produtoTxt || '', x: r => prodNome(r.produtoId) || r.produtoTxt || '' };
+Object.assign(MODS, {
+  produtos: {
+    titulo: 'Produtos do estoque', store: 'produtos', icon: 'package', noComp: true, grupo: true, novo: 'Novo produto',
+    fields: [
+      { k: 'codigo', l: 'Código', w: 'w3' }, { k: 'nome', l: 'Nome do produto', req: true, w: 'w6' }, { k: 'classe', l: 'Classe / categoria', t: 'select', opts: () => [...new Set(EST_CLASSES.concat(S.produtos.map(p => p.classe).filter(Boolean)))], w: 'w3' },
+      { k: 'unidade', l: 'Unidade', t: 'select', opts: () => [...new Set(['UN', 'PAR', 'CX', 'PCT', 'KG', 'L', 'M'].concat(S.produtos.map(p => p.unidade).filter(Boolean)))], def: 'UN', w: 'w3' },
+      { k: 'minimo', l: 'Estoque mínimo', t: 'number', min: 0, w: 'w3' }, { k: 'valorUnit', l: 'Valor unitário (R$)', t: 'money', min: 0, w: 'w3' }, { k: 'status', l: 'Status', t: 'select', opts: ['Ativo', 'Inativo'], def: 'Ativo', w: 'w3' },
+      { k: 'periodicidade', l: 'Periodicidade de troca', t: 'select', opts: () => [...new Set(EST_PERIOD.concat(S.produtos.map(p => p.periodicidade).filter(Boolean)))], w: 'w4' }, { k: 'garantia', l: 'Prazo de garantia (dias)', w: 'w4' }, { k: 'fornecedor', l: 'Fornecedor', t: 'forn', w: 'w4' },
+      { k: 'obs', l: 'Observações', t: 'textarea', w: 'w12' }
+    ],
+    cols: [{ k: 'codigo', l: 'Código', f: r => esc(r.codigo || '—') + (r.codigosAlt && r.codigosAlt.length ? `<div class="small muted">também ${esc(r.codigosAlt.join(', '))}</div>` : '') }, { k: 'nome', l: 'Produto', f: r => esc(r.nome || '(sem nome)') }, { k: 'classe', l: 'Classe' }, { k: 'unidade', l: 'UN' },
+      { k: 'saldo', l: 'Saldo', num: true, f: r => { const e = estDe(r.id); return e.inv || e.movs ? fmtNum(e.saldo) : '<span class="muted">—</span>'; }, v: r => estDe(r.id).saldo, x: r => estDe(r.id).saldo },
+      { k: 'minimo', l: 'Mínimo', num: true, f: r => has(r.minimo) ? fmtNum(r.minimo) : '—', v: r => num(r.minimo) }, mCol('valorUnit', 'Valor unit.'), mCol('vest', 'Valor em estoque', r => estDe(r.id).valor),
+      stCol('sit', 'Situação', r => estDe(r.id).sit), { k: 'periodicidade', l: 'Troca', f: r => esc(r.periodicidade || '—') }, { k: 'fornecedor', l: 'Fornecedor' }, stCol('status', 'Status', r => r.status || 'Ativo')],
+    foot: { vest: sumFoot(r => estDe(r.id).valor) },
+    filtros: [{ k: 'classe', l: 'Classe', opts: () => [...new Set(S.produtos.map(p => p.classe).filter(Boolean))].sort(), get: r => r.classe }, { k: 'sit', l: 'Situação', opts: ['OK', 'Abaixo do mínimo', 'Sem estoque', 'Sem inventário'], get: r => estDe(r.id).sit }, { k: 'status', l: 'Status', opts: ['Ativo', 'Inativo'], get: r => r.status || 'Ativo' }],
+    defSort: { k: 'nome', d: 1 },
+    beforeSave: o => { o.nome = String(o.nome || '').trim(); o.codigo = String(o.codigo || '').trim().toUpperCase(); },
+    kpis: rows => { const e = rows.map(r => estDe(r.id)); return [['Produtos', rows.length, 'package', 'var(--navy)'], ['Valor em estoque', fmtBRL(sum(e, 'valor')), 'coins', 'var(--verde)'], ['Abaixo do mínimo', e.filter(x => x.sit === 'Abaixo do mínimo').length, 'alert-triangle', 'var(--warn)'], ['Sem estoque', e.filter(x => x.sit === 'Sem estoque').length, 'package-x', 'var(--err)'], ['Sem inventário', e.filter(x => x.sit === 'Sem inventário').length, 'clipboard-list', 'var(--cinza)']]; }
+  },
+  estmov: {
+    titulo: 'Movimentações de estoque', store: 'estmov', icon: 'arrow-left-right', noComp: true, grupo: true, novo: 'Nova movimentação',
+    fields: [
+      { k: 'data', l: 'Data', t: 'date', req: true, def: () => today(), w: 'w3' }, { k: 'tipo', l: 'Tipo', t: 'select', req: true, opts: EST_TIPOS.map(t => t.v), def: 'Saída para contrato', w: 'w4' }, { k: 'doc', l: 'Nº NF / documento', w: 'w5' },
+      { k: 'produtoId', l: 'Produto', t: 'select', req: true, opts: prodOpts, w: 'w8' }, { k: 'qtd', l: 'Quantidade', t: 'number', req: true, min: 0, w: 'w2' }, { k: 'valorUnit', l: 'Valor unit. (R$)', t: 'money', min: 0, w: 'w2' },
+      { k: 'contratoId', l: 'Contrato / posto de destino', t: 'contrato', blank: '— Nenhum —', w: 'w6' }, { k: 'destino', l: 'Outro destino / origem (departamento, fornecedor…)', w: 'w6' },
+      { k: 'fornecedor', l: 'Fornecedor (entradas)', t: 'forn', w: 'w4' }, { k: 'responsavel', l: 'Responsável', t: 'resp', w: 'w4' }, { k: 'colaborador', l: 'Colaborador que recebeu', w: 'w4' },
+      { k: 'obs', l: 'Observações', t: 'textarea', w: 'w12' }
+    ],
+    cols: [dCol('data', 'Data'), { k: 'tipo', l: 'Tipo', f: r => `<span class="tag ${estSinal(r.tipo) > 0 ? 'ok' : estSinal(r.tipo) < 0 ? 'warn' : 'info'}">${esc(r.tipo)}</span>` }, { k: 'doc', l: 'NF / doc.' }, prodCol,
+      { k: 'qtd', l: 'Qtd', num: true, f: r => (r.tipo === EST_INV ? '= ' : estSinal(r.tipo) > 0 ? '+' : '−') + fmtNum(r.qtd), v: r => num(r.qtd) * (estSinal(r.tipo) || 1), x: r => num(r.qtd) * (estSinal(r.tipo) || 1) },
+      { k: 'un', l: 'UN', f: r => esc((prod(r.produtoId) || {}).unidade || ''), v: r => (prod(r.produtoId) || {}).unidade || '' }, mCol('vt', 'Valor', movValor),
+      { k: 'dest', l: 'Destino / origem', f: r => esc(movDestino(r) || (r.fornecedor ? 'Fornecedor ' + r.fornecedor : '—')), v: r => movDestino(r) || r.fornecedor || '' }, { k: 'responsavel', l: 'Responsável' }, { k: 'colaborador', l: 'Colaborador' }],
+    foot: { vt: sumFoot(r => r.tipo === EST_INV ? 0 : movValor(r)) },
+    filtros: [{ k: 'tipo', l: 'Tipo', opts: EST_TIPOS.map(t => t.v), get: r => r.tipo }, { k: 'mes', l: 'Mês', opts: () => [...new Set(S.estmov.map(m => (m.data || '').slice(0, 7)).filter(Boolean))].sort().reverse().map(c => ({ v: c, l: fmtComp(c) })), get: r => (r.data || '').slice(0, 7) }, { k: 'classe', l: 'Classe', opts: () => [...new Set(S.produtos.map(p => p.classe).filter(Boolean))].sort(), get: r => (prod(r.produtoId) || {}).classe }],
+    defSort: { k: 'data', d: -1 },
+    afterRender: m => { const p = $('[name=produtoId]', m.el), v = $('[name=valorUnit]', m.el); if (p && v) p.addEventListener('change', () => { const x = prod(p.value); if (x && !v.value && has(x.valorUnit)) v.value = maskMoneyStr(x.valorUnit); }); },
+    beforeSave: (o, r) => { if (!has(o.valorUnit)) o.valorUnit = (prod(o.produtoId) || {}).valorUnit ?? null; if (estSinal(o.tipo) < 0 && o.produtoId) { const e = estDe(o.produtoId); const atual = r.id && r.produtoId === o.produtoId && estSinal(r.tipo) < 0 ? num(r.qtd) : 0; if ((e.inv || e.movs) && num(o.qtd) > e.saldo + atual) toast(`Atenção: a saída (${fmtNum(o.qtd)}) é maior que o saldo atual (${fmtNum(e.saldo + atual)}). Confira ou faça o inventário.`, 'warn', 7000); } if (o.fornecedor) addForn(o.fornecedor); },
+    kpis: rows => { const ent = rows.filter(r => estSinal(r.tipo) > 0), sai = rows.filter(r => estSinal(r.tipo) < 0); return [['Movimentações', rows.length, 'arrow-left-right', 'var(--navy)'], ['Entradas', fmtBRL(sum(ent, movValor)), 'arrow-down-to-line', 'var(--ok)'], ['Saídas', fmtBRL(sum(sai, movValor)), 'arrow-up-from-line', 'var(--warn)'], ['Inventários', rows.filter(r => r.tipo === EST_INV).length, 'clipboard-list', 'var(--cinza)']]; }
+  },
+  epis: {
+    titulo: 'Controle de EPIs e uniformes', store: 'epis', icon: 'hard-hat', noComp: true, grupo: true, novo: 'Registrar entrega',
+    fields: [
+      { k: 'colaborador', l: 'Colaborador', req: true, w: 'w6' }, { k: 'matricula', l: 'Matrícula', w: 'w3' }, { k: 'dataEntrega', l: 'Data da entrega', t: 'date', req: true, def: () => today(), w: 'w3' },
+      { k: 'contratoId', l: 'Contrato / posto', t: 'contrato', blank: '— Não vinculado —', w: 'w6' }, { k: 'posto', l: 'Posto (texto, se não vinculado)', w: 'w6' },
+      { k: 'produtoId', l: 'EPI / uniforme', t: 'select', opts: prodOpts, w: 'w6' }, { k: 'qtd', l: 'Quantidade', t: 'number', min: 0, def: 1, w: 'w2' }, { k: 'periodicidadeDias', l: 'Troca a cada (dias)', t: 'number', min: 0, w: 'w2' }, { k: 'termo', l: 'Termo assinado', t: 'checkbox', cl: 'Sim', w: 'w2' },
+      { k: 'baixar', l: 'Estoque', t: 'checkbox', cl: 'Baixar do estoque (gera saída para o contrato)', def: true, novoOnly: true, w: 'w12' },
+      { k: 'obs', l: 'Observações', t: 'textarea', w: 'w12' }
+    ],
+    cols: [{ k: 'colaborador', l: 'Colaborador' }, { k: 'matricula', l: 'Matrícula' }, { k: 'posto', l: 'Contrato / posto', f: r => esc(ctNome(r.contratoId) || r.posto || '—'), v: r => ctNome(r.contratoId) || r.posto || '' }, { k: 'epi', l: 'EPI / uniforme', f: r => esc(epiNome(r) || '—'), v: epiNome },
+      dCol('dataEntrega', 'Entrega'), { k: 'prox', l: 'Próxima troca', f: r => fmtDate(epiCalc(r).prox), v: r => epiCalc(r).prox || '9999' },
+      { k: 'dias', l: 'Dias restantes', num: true, f: r => { const d = epiCalc(r).dias; return d === null ? '—' : d < 0 ? `<span style="color:var(--err)">${d}</span>` : d; }, v: r => { const d = epiCalc(r).dias; return d === null ? 99999 : d; } },
+      { k: 'qtd', l: 'Qtd', num: true }, { k: 'termo', l: 'Termo', f: r => r.termo ? '<span class="tag ok">Assinado</span>' : '<span class="tag warn">Pendente</span>', v: r => r.termo ? 1 : 0, x: r => r.termo ? 'Assinado' : 'Pendente' }, stCol('sit', 'Situação', r => epiCalc(r).sit)],
+    filtros: [{ k: 'sit', l: 'Situação', opts: ['OK', 'Atenção', 'Urgente', 'Vencido', 'Sem prazo', 'Substituída'], get: r => epiCalc(r).sit }, { k: 'termo', l: 'Termo', opts: ['Assinado', 'Pendente'], get: r => r.termo ? 'Assinado' : 'Pendente' }],
+    defSort: { k: 'dias', d: 1 },
+    afterRender: m => { const p = $('[name=produtoId]', m.el), d = $('[name=periodicidadeDias]', m.el); if (p && d) p.addEventListener('change', () => { const x = prod(p.value); if (x && !d.value) { const n = periodDias(x.periodicidade); if (n) d.value = n; } }); },
+    customSave: async (o, r) => {
+      const isNew = !r.id; const baixar = o.baixar; delete o.baixar;
+      if (!has(o.periodicidadeDias) && o.produtoId) o.periodicidadeDias = periodDias((prod(o.produtoId) || {}).periodicidade);
+      Object.assign(r, o); await save('epis', r, { desc: `Entrega de EPI: ${r.colaborador} · ${epiNome(r)}` });
+      if (isNew && baixar && r.produtoId) { const m = { data: r.dataEntrega, tipo: 'Saída para contrato', produtoId: r.produtoId, qtd: num(r.qtd) || 1, valorUnit: (prod(r.produtoId) || {}).valorUnit ?? null, contratoId: r.contratoId || '', destino: r.contratoId ? '' : (r.posto || ''), colaborador: r.colaborador, obs: 'Entrega de EPI/uniforme ao colaborador', epiId: r.id }; await save('estmov', m, { desc: `Saída de estoque (entrega de EPI): ${prodNome(m.produtoId)} → ${r.colaborador}` }); r.movId = m.id; await save('epis', r, { silent: true }); }
+    },
+    kpis: rows => { const c = rows.map(epiCalc).filter(x => x.sit !== 'Substituída'); return [['Entregas vigentes', c.length, 'hard-hat', 'var(--navy)'], ['Vencidas', c.filter(x => x.sit === 'Vencido').length, 'alert-octagon', 'var(--err)'], ['Urgente (≤15 dias)', c.filter(x => x.sit === 'Urgente').length, 'alarm-clock', 'var(--err)'], ['Atenção (≤30 dias)', c.filter(x => x.sit === 'Atenção').length, 'clock', 'var(--warn)'], ['Termos pendentes', rows.filter(r => !r.termo).length, 'file-signature', 'var(--warn)']]; }
+  }
+});
+async function addForn(n) { n = String(n || '').trim(); if (!n) return; const c = cfg(); c.fornecedores = c.fornecedores || []; if (!c.fornecedores.some(f => norm(typeof f === 'string' ? f : (f.nome || f.chave || '')) === norm(n))) { c.fornecedores.push(n); await save('config', c, { silent: true }); } }
+
+/* ---------- Tela principal ---------- */
+const EST_TABS = [['painel', 'Painel', 'layout-dashboard'], ['saldo', 'Saldo e produtos', 'package'], ['mov', 'Movimentações', 'arrow-left-right'], ['compras', 'Compras e NFs', 'shopping-cart'], ['epis', 'Controle de EPIs', 'hard-hat'], ['inventario', 'Inventário', 'clipboard-list']];
+V.estoque = host => {
+  estCalc();
+  const tab = EST_TABS.some(t => t[0] === UI.qs.tab) ? UI.qs.tab : 'painel';
+  host.innerHTML = `<div class="tabs">${EST_TABS.map(([k, l, ic]) => `<button class="${tab === k ? 'on' : ''}" data-go="estoque?tab=${k}">${icon(ic)} ${l}</button>`).join('')}</div><div id="esth"></div>`;
+  const h = $('#esth', host);
+  if (!S.produtos.length && tab !== 'inventario') h.innerHTML = `<div class="card" style="margin-bottom:14px;border-left:4px solid var(--warn)"><b>Nenhum produto cadastrado.</b> Importe a planilha de estoque em <a href="#/importacao">Configurações › Importação</a> ou cadastre os produtos em <a href="#/estoque?tab=saldo">Saldo e produtos</a>.</div><div id="esth2"></div>`;
+  const alvo = $('#esth2', h) || h;
+  if (tab === 'painel') return estPainel(alvo);
+  if (tab === 'saldo') return crudView('produtos', alvo);
+  if (tab === 'mov') return crudView('estmov', alvo);
+  if (tab === 'epis') return crudView('epis', alvo);
+  if (tab === 'compras') return estCompras(alvo);
+  if (tab === 'inventario') return estInventario(alvo);
+};
+function estPainel(h) {
+  const prods = S.produtos.filter(p => p.status !== 'Inativo'); const e = prods.map(p => Object.assign({ p }, estDe(p.id)));
+  const c = UI.comp && /^\d{4}-\d{2}$/.test(UI.comp) ? UI.comp : curComp();
+  const saidasMes = S.estmov.filter(m => estSinal(m.tipo) < 0 && (m.data || '').slice(0, 7) === c && (!m.contratoId || matchEmp(m)));
+  const epis = S.epis.map(x => Object.assign({ x }, epiCalc(x))).filter(x => x.sit !== 'Substituída' && (!x.x.contratoId || matchEmp(x.x)));
+  const porClasse = {}; e.forEach(x => { const k = x.p.classe || 'Sem classe'; const o = porClasse[k] = porClasse[k] || { itens: 0, saldo: 0, crit: 0, valor: 0 }; o.itens++; o.saldo += Math.max(0, x.saldo); if (['Abaixo do mínimo', 'Sem estoque'].includes(x.sit) && has(x.p.minimo)) o.crit++; o.valor += x.valor; });
+  const porCt = {}; saidasMes.forEach(m => { const k = movDestino(m) || 'Sem destino'; const o = porCt[k] = porCt[k] || { q: 0, v: 0, n: 0 }; o.q += num(m.qtd); o.v += movValor(m); o.n++; });
+  const ult = S.estmov.filter(m => m.tipo !== EST_INV).slice().sort((a, b) => ordMov(a) < ordMov(b) ? 1 : -1).slice(0, 10);
+  const semInv = e.filter(x => !x.inv).length;
+  h.insertAdjacentHTML('beforeend', `${semInv && S.produtos.length ? `<div class="card" style="margin-bottom:14px;border-left:4px solid var(--info,#1D4C86)">${icon('clipboard-list')} <b>${semInv} produto(s) ainda sem inventário.</b> O saldo só fica confiável depois da contagem inicial. <button class="btn sm p" data-go="estoque?tab=inventario">Fazer inventário</button></div>` : ''}
+  <div class="kpis" style="margin-bottom:14px">${kpiHTML([['Produtos ativos', prods.length, 'package', 'var(--navy)', '', 'estoque?tab=saldo'], ['Valor em estoque', fmtBRL(sum(e, 'valor')), 'coins', 'var(--verde)', 'itens com inventário', 'estoque?tab=saldo'], ['Abaixo do mínimo', e.filter(x => ['Abaixo do mínimo', 'Sem estoque'].includes(x.sit) && has(x.p.minimo)).length, 'alert-triangle', 'var(--warn)', 'itens inventariados', 'estoque?tab=compras'], ['Saídas em ' + fmtComp(c), fmtBRL(sum(saidasMes, movValor)), 'arrow-up-from-line', 'var(--cinza)', saidasMes.length + ' movimentação(ões)', 'estoque?tab=mov'], ['EPIs vencidos', epis.filter(x => x.sit === 'Vencido').length, 'alert-octagon', 'var(--err)', '', 'estoque?tab=epis'], ['EPIs a trocar (30 dias)', epis.filter(x => ['Urgente', 'Atenção'].includes(x.sit)).length, 'clock', 'var(--warn)', '', 'estoque?tab=epis']])}</div>
+  <div class="grid g2"><div class="card"><h3>${icon('layers')} Estoque por classe</h3><div class="tw"><table class="t"><thead><tr><th>Classe</th><th class="num">Itens</th><th class="num">Saldo</th><th class="num">Críticos</th><th class="num">Valor</th></tr></thead><tbody>${Object.entries(porClasse).sort().map(([k, o]) => `<tr><td>${esc(k)}</td><td class="num">${o.itens}</td><td class="num">${fmtNum(o.saldo)}</td><td class="num">${o.crit ? `<span style="color:var(--warn)">${o.crit}</span>` : 0}</td><td class="num">${fmtBRL(o.valor)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Sem produtos.</td></tr>'}</tbody><tfoot><tr><td><b>Total</b></td><td class="num">${prods.length}</td><td class="num">${fmtNum(sum(Object.values(porClasse), 'saldo'))}</td><td class="num">${sum(Object.values(porClasse), 'crit')}</td><td class="num"><b>${fmtBRL(sum(e, 'valor'))}</b></td></tr></tfoot></table></div></div>
+  <div class="card"><h3>${icon('building')} Consumo por contrato — ${fmtComp(c)}</h3><div class="tw"><table class="t"><thead><tr><th>Contrato / destino</th><th class="num">Saídas</th><th class="num">Quantidade</th><th class="num">Valor</th></tr></thead><tbody>${Object.entries(porCt).sort((a, b) => b[1].v - a[1].v).map(([k, o]) => `<tr><td>${esc(k)}</td><td class="num">${o.n}</td><td class="num">${fmtNum(o.q)}</td><td class="num">${fmtBRL(o.v)}</td></tr>`).join('') || `<tr><td colspan="4" class="muted">Nenhuma saída em ${fmtComp(c)}. Troque a competência no topo para ver outros meses.</td></tr>`}</tbody></table></div></div>
+  <div class="card"><h3>${icon('history')} Últimas movimentações</h3><div class="tw"><table class="t"><thead><tr><th>Data</th><th>Tipo</th><th>Produto</th><th class="num">Qtd</th><th>Destino</th></tr></thead><tbody>${ult.map(m => `<tr><td>${fmtDate(m.data)}</td><td class="small">${esc(m.tipo)}</td><td class="small">${esc(prodNome(m.produtoId))}</td><td class="num">${fmtNum(m.qtd)}</td><td class="small">${esc(movDestino(m) || m.fornecedor || '—')}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhuma movimentação.</td></tr>'}</tbody></table></div></div>
+  <div class="card"><h3>${icon('hard-hat')} EPIs e uniformes a trocar</h3><div class="tw"><table class="t"><thead><tr><th>Colaborador</th><th>Item</th><th>Posto</th><th>Próx. troca</th><th>Situação</th></tr></thead><tbody>${epis.filter(x => ['Vencido', 'Urgente', 'Atenção'].includes(x.sit)).sort((a, b) => a.dias - b.dias).slice(0, 12).map(x => `<tr><td>${esc(x.x.colaborador)}</td><td class="small">${esc(epiNome(x.x))}</td><td class="small">${esc(ctNome(x.x.contratoId) || x.x.posto || '—')}</td><td>${fmtDate(x.prox)}</td><td>${tag(x.sit)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nenhuma troca vencida ou nos próximos 30 dias.</td></tr>'}</tbody></table></div></div></div>`);
+  refreshIcons(h); bindKpiGo(h);
+}
+/* Compras: notas fiscais de entrada (agrupadas) e sugestão de compra */
+const nfChave = m => [m.data || '', norm(m.doc || ''), norm(m.fornecedor || m.destino || '')].join('|');
+function estCompras(h) {
+  const ents = S.estmov.filter(m => m.tipo === 'Entrada (compra/NF)');
+  const g = {}; ents.forEach(m => { const k = nfChave(m); const o = g[k] = g[k] || { id: k, data: m.data, doc: m.doc, forn: m.fornecedor || m.destino || '', itens: [], valor: 0 }; o.itens.push(m); o.valor += movValor(m); });
+  const nfs = Object.values(g).map(o => Object.assign(o, { valor: round2(o.valor), conta: S.pagar.find(p => p.estNF === o.id) }));
+  const sug = S.produtos.filter(p => p.status !== 'Inativo' && has(p.minimo)).map(p => Object.assign({ id: p.id, p }, estDe(p.id))).filter(x => x.comprar > 0);
+  h.insertAdjacentHTML('beforeend', `<div class="toolbar"><b>${icon('receipt')} Notas fiscais de compra</b><span class="sp"></span><button class="btn p" id="nfnew">${icon('plus')} Lançar NF de compra</button></div><div id="nftb"></div>
+  <div class="toolbar" style="margin-top:18px"><b>${icon('shopping-cart')} Sugestão de compra</b><span class="small muted">produtos já inventariados cujo saldo está abaixo do estoque mínimo</span><span class="sp"></span><button class="btn sm" id="sugx">${icon('file-spreadsheet')} Exportar</button></div><div id="sugtb"></div>`);
+  renderTable($('#nftb', h), { id: 'tb_estnf', rows: nfs, defSort: { k: 'data', d: -1 }, cols: [dCol('data', 'Data'), { k: 'doc', l: 'Nº NF', f: r => esc(r.doc || '—') }, { k: 'forn', l: 'Fornecedor' }, { k: 'n', l: 'Itens', num: true, f: r => r.itens.length, v: r => r.itens.length }, mCol('valor', 'Valor total'),
+    { k: 'conta', l: 'Contas a Pagar', f: r => r.conta ? `<span class="tag ok">Lançada · ${fmtBRL(r.conta.valor)}</span>` : '<span class="tag">Não lançada</span>', v: r => r.conta ? 1 : 0 }],
+    foot: { valor: sumFoot('valor') }, actions: r => `<button class="btn sm" data-act="ver" title="Itens">${icon('list')}</button>${r.conta ? `<button class="btn sm" data-act="cp" title="Ver conta a pagar">${icon('receipt')}</button>` : `<button class="btn sm p" data-act="gcp" title="Gerar conta a pagar">${icon('receipt')} Gerar conta a pagar</button>`}`,
+    bind: t => t.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; const r = nfs.find(x => x.id === b.closest('tr').dataset.id); if (!r) return;
+      if (b.dataset.act === 'ver') modal({ title: `NF ${esc(r.doc || 's/ nº')} — ${esc(r.forn)}`, size: 'lg', ic: 'receipt', body: `<div class="tw"><table class="t"><thead><tr><th>Produto</th><th class="num">Qtd</th><th class="num">Valor unit.</th><th class="num">Total</th></tr></thead><tbody>${r.itens.map(m => `<tr><td>${esc(prodNome(m.produtoId))}</td><td class="num">${fmtNum(m.qtd)}</td><td class="num">${fmtBRL(m.valorUnit)}</td><td class="num">${fmtBRL(movValor(m))}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3"><b>Total</b></td><td class="num"><b>${fmtBRL(r.valor)}</b></td></tr></tfoot></table></div>` });
+      else if (b.dataset.act === 'cp') go('pagar?id=' + r.conta.id);
+      else gerarContaNF(r); }) });
+  renderTable($('#sugtb', h), { id: 'tb_estsug', rows: sug, defSort: { k: 'v', d: -1 }, cols: [{ k: 'cod', l: 'Código', f: r => esc(r.p.codigo || '—'), v: r => r.p.codigo || '' }, { k: 'nome', l: 'Produto', f: r => esc(r.p.nome), v: r => r.p.nome }, { k: 'un', l: 'UN', f: r => esc(r.p.unidade || ''), v: r => r.p.unidade || '' }, { k: 'saldo', l: 'Saldo', num: true, f: r => fmtNum(r.saldo), v: r => r.saldo }, { k: 'min', l: 'Mínimo', num: true, f: r => fmtNum(r.p.minimo), v: r => num(r.p.minimo) }, { k: 'q', l: 'Comprar', num: true, f: r => `<b>${fmtNum(r.comprar)}</b>`, v: r => r.comprar }, mCol('vu', 'Valor unit.', r => r.p.valorUnit), mCol('v', 'Valor estimado', r => round2(r.comprar * num(r.p.valorUnit))), { k: 'forn', l: 'Fornecedor', f: r => esc(r.p.fornecedor || '—'), v: r => r.p.fornecedor || '' }],
+    foot: { v: sumFoot(r => round2(r.comprar * num(r.p.valorUnit))) }, empty: 'Nenhum produto abaixo do mínimo (entre os que já têm inventário).' });
+  $('#sugx', h).onclick = () => exportData({ fmt: 'xlsx', title: 'Sugestão de compra', cols: [{ l: 'Código', k: 'c' }, { l: 'Produto', k: 'n' }, { l: 'UN', k: 'u' }, { l: 'Saldo', k: 's' }, { l: 'Mínimo', k: 'm' }, { l: 'Comprar', k: 'q' }, { l: 'Valor unit.', k: 'vu' }, { l: 'Valor estimado', k: 'v' }, { l: 'Fornecedor', k: 'f' }], rows: sug.map(x => ({ c: x.p.codigo || '', n: x.p.nome, u: x.p.unidade || '', s: x.saldo, m: num(x.p.minimo), q: x.comprar, vu: round2(num(x.p.valorUnit)), v: round2(x.comprar * num(x.p.valorUnit)), f: x.p.fornecedor || '' })) });
+  $('#nfnew', h).onclick = () => nfCompraDlg();
+  refreshIcons(h);
+}
+function gerarContaNF(r) {
+  const classes = {}; r.itens.forEach(m => { const c = (prod(m.produtoId) || {}).classe || ''; classes[c] = (classes[c] || 0) + movValor(m); });
+  const cl = Object.entries(classes).sort((a, b) => b[1] - a[1])[0];
+  editRec('pagar', { empresaId: empDef(), fornecedor: r.forn || '', categoria: estCatPagar(cl ? cl[0] : ''), comp: (r.data || today()).slice(0, 7), descricao: `Compra de estoque — NF ${r.doc || 's/ nº'} (${r.itens.length} item(ns))`, valor: r.valor, emissao: r.data || '', numDoc: r.doc || '', estNF: r.id, obs: 'Gerada a partir do Estoque e Compras' });
+}
+function nfCompraDlg() {
+  let itens = [{ produtoId: '', qtd: '', valorUnit: '' }];
+  const linhas = () => itens.map((it, i) => `<tr><td><select data-ip="${i}" style="min-width:260px"><option value="">Selecione…</option>${optList(prodOpts(), it.produtoId)}</select></td><td><input data-iq="${i}" type="number" min="0" step="any" style="width:90px" value="${esc(it.qtd)}"></td><td><input data-iv="${i}" data-money inputmode="decimal" style="width:110px" value="${esc(it.valorUnit === '' ? '' : maskMoneyStr(it.valorUnit))}"></td><td class="num" data-it="${i}">${fmtBRL(num(it.qtd) * num(it.valorUnit))}</td><td><button class="btn sm" data-irm="${i}" ${itens.length < 2 ? 'disabled' : ''}>${icon('x')}</button></td></tr>`).join('');
+  const m = modal({ title: 'Lançar NF de compra (entrada no estoque)', size: 'lg', ic: 'receipt', body: `<div class="fg"><div class="w3"><label>Data da NF *</label><input type="date" id="nfd" value="${today()}"></div><div class="w3"><label>Nº da NF</label><input id="nfn"></div><div class="w6"><label>Fornecedor *</label><input id="nff" list="dl_forn2"></div></div><datalist id="dl_forn2">${[...new Set((cfg().fornecedores || []).map(f => typeof f === 'string' ? f : (f.cliente || f.nome || f.chave || '')).concat(S.produtos.map(p => p.fornecedor)).filter(Boolean))].map(f => `<option value="${esc(f)}">`).join('')}</datalist>
+    <div class="tw" style="margin-top:10px"><table class="t"><thead><tr><th>Produto</th><th>Qtd</th><th>Valor unit.</th><th class="num">Total</th><th></th></tr></thead><tbody id="nfit"></tbody><tfoot><tr><td colspan="3"><button class="btn sm" id="nfadd">${icon('plus')} Adicionar item</button></td><td class="num"><b id="nftot"></b></td><td></td></tr></tfoot></table></div>
+    <p class="small muted">Ao salvar, cada item entra no estoque. Em seguida o sistema pergunta se deve gerar a conta a pagar.</p>`, foot: `<button class="btn" data-x>Cancelar</button><button class="btn p" id="nfok">${icon('save')} Salvar NF</button>` });
+  const tot = () => { $('#nftot', m.el).textContent = fmtBRL(sum(itens, it => num(it.qtd) * num(it.valorUnit))); };
+  const draw = () => { $('#nfit', m.el).innerHTML = linhas(); bindMasks(m.el); refreshIcons(m.el); tot();
+    $$('[data-ip]', m.el).forEach(s => s.onchange = () => { const i = +s.dataset.ip; itens[i].produtoId = s.value; const p = prod(s.value); if (p && itens[i].valorUnit === '' && has(p.valorUnit)) { itens[i].valorUnit = num(p.valorUnit); draw(); } });
+    $$('[data-iq]', m.el).forEach(s => s.oninput = () => { const i = +s.dataset.iq; itens[i].qtd = s.value; $(`[data-it="${i}"]`, m.el).textContent = fmtBRL(num(itens[i].qtd) * num(itens[i].valorUnit)); tot(); });
+    $$('[data-iv]', m.el).forEach(s => s.oninput = () => { const i = +s.dataset.iv; itens[i].valorUnit = parseMoney(s.value) ?? ''; $(`[data-it="${i}"]`, m.el).textContent = fmtBRL(num(itens[i].qtd) * num(itens[i].valorUnit)); tot(); });
+    $$('[data-irm]', m.el).forEach(b => b.onclick = () => { itens.splice(+b.dataset.irm, 1); draw(); }); };
+  draw();
+  $('#nfadd', m.el).onclick = () => { itens.push({ produtoId: '', qtd: '', valorUnit: '' }); draw(); };
+  $('#nfok', m.el).onclick = async () => {
+    const data = $('#nfd', m.el).value, doc = $('#nfn', m.el).value.trim(), forn = $('#nff', m.el).value.trim();
+    const ok = itens.filter(it => it.produtoId && num(it.qtd) > 0);
+    if (!data || !forn) return toast('Informe a data e o fornecedor.', 'err');
+    if (!ok.length) return toast('Inclua ao menos um item com produto e quantidade.', 'err');
+    if (ok.length < itens.filter(it => it.produtoId || it.qtd).length) return toast('Há itens sem produto ou sem quantidade.', 'err');
+    const movs = ok.map(it => ({ id: uid(), data, tipo: 'Entrada (compra/NF)', doc, fornecedor: forn, destino: '', produtoId: it.produtoId, qtd: num(it.qtd), valorUnit: it.valorUnit === '' ? ((prod(it.produtoId) || {}).valorUnit ?? null) : num(it.valorUnit) }));
+    await saveMany('estmov', movs, `NF de compra ${doc || 's/ nº'} (${forn}): ${movs.length} item(ns) lançados no estoque`); await addForn(forn);
+    for (const it of ok) { const p = prod(it.produtoId); if (p && it.valorUnit !== '' && num(it.valorUnit) > 0 && num(p.valorUnit) !== num(it.valorUnit)) { p.valorUnit = num(it.valorUnit); if (!p.fornecedor) p.fornecedor = forn; await save('produtos', p, { silent: true }); } }
+    m.close(); estCalc();
+    const r = { id: nfChave(movs[0]), data, doc, forn, itens: movs, valor: round2(sum(movs, movValor)) };
+    if (await confirmDlg(`NF lançada no estoque (${fmtBRL(r.valor)}). Gerar a conta a pagar desta NF agora?`, { ok: 'Gerar conta a pagar', cancel: 'Agora não' })) gerarContaNF(r); else render();
+  };
+}
+/* Inventário: contagem física que define o saldo a partir da data informada */
+function estInventario(h) {
+  const prods = S.produtos.filter(p => p.status !== 'Inativo').slice().sort((a, b) => (a.classe || '').localeCompare(b.classe || '') || (a.nome || '').localeCompare(b.nome || '', 'pt-BR'));
+  const F = UI.f.inv = UI.f.inv || { q: '', classe: '' }; const cont = UI.f.invCont = UI.f.invCont || {};
+  const temPl = prods.some(p => has(p.saldoPlanilha));
+  h.insertAdjacentHTML('beforeend', `<div class="card" style="margin-bottom:12px"><p style="margin-top:0">Informe a <b>quantidade contada</b> de cada item. O saldo passa a ser essa contagem na data do inventário, mais as entradas e menos as saídas lançadas depois dela. Itens deixados em branco não são alterados.</p>
+  <div class="toolbar" style="margin:0"><label class="row">Data do inventário <input type="date" id="ivd" value="${esc(F.data || today())}"></label><div class="gsearch"><i data-lucide="search"></i><input id="ivq" placeholder="Buscar produto…" value="${esc(F.q)}"></div><select id="ivc"><option value="">Classe: todas</option>${optList([...new Set(prods.map(p => p.classe).filter(Boolean))].sort(), F.classe)}</select><span class="sp"></span>${temPl ? `<button class="btn" id="ivpl" title="Preenche os campos vazios com o SALDO ATUAL da aba Estoque Principal da planilha">${icon('file-spreadsheet')} Usar saldo da planilha</button>` : ''}<button class="btn p" id="ivok">${icon('save')} Salvar inventário</button></div></div><div id="ivtb"></div>`);
+  const linhas = () => prods.filter(p => (!F.classe || p.classe === F.classe) && (!F.q || norm((p.codigo || '') + ' ' + (p.nome || '')).includes(norm(F.q))));
+  const draw = () => { const rows = linhas(); $('#ivtb', h).innerHTML = `<div class="tw" style="max-height:62vh"><table class="t"><thead><tr><th>Código</th><th>Produto</th><th>Classe</th><th>UN</th><th class="num">Saldo no sistema</th><th>Último inventário</th>${temPl ? '<th class="num">Saldo na planilha</th>' : ''}<th class="num" style="width:130px">Contagem</th><th class="num">Diferença</th></tr></thead><tbody>${rows.map(p => { const e = estDe(p.id); const v = cont[p.id]; const dif = v === undefined || v === '' ? '' : num(v) - e.saldo; return `<tr><td>${esc(p.codigo || '—')}</td><td>${esc(p.nome || '(sem nome)')}</td><td class="small">${esc(p.classe || '')}</td><td>${esc(p.unidade || '')}</td><td class="num">${e.inv || e.movs ? fmtNum(e.saldo) : '<span class="muted">—</span>'}</td><td class="small">${e.inv ? fmtDate(e.inv.data) : '<span class="muted">nunca</span>'}</td>${temPl ? `<td class="num">${has(p.saldoPlanilha) ? fmtNum(p.saldoPlanilha) : '—'}</td>` : ''}<td class="num"><input type="number" min="0" step="any" data-ivp="${p.id}" value="${esc(v ?? '')}" style="width:110px;text-align:right"></td><td class="num" data-ivd="${p.id}">${dif === '' ? '' : dif === 0 ? '0' : `<span style="color:${dif < 0 ? 'var(--err)' : 'var(--ok)'}">${dif > 0 ? '+' : ''}${fmtNum(dif)}</span>`}</td></tr>`; }).join('') || `<tr><td colspan="9" class="muted">Nenhum produto.</td></tr>`}</tbody></table></div><p class="small muted">${Object.values(cont).filter(v => v !== '' && v !== undefined).length} item(ns) com contagem informada.</p>`;
+    $$('[data-ivp]', h).forEach(i => i.oninput = () => { cont[i.dataset.ivp] = i.value; const e = estDe(i.dataset.ivp); const d = i.value === '' ? '' : num(i.value) - e.saldo; $(`[data-ivd="${i.dataset.ivp}"]`, h).innerHTML = d === '' ? '' : d === 0 ? '0' : `<span style="color:${d < 0 ? 'var(--err)' : 'var(--ok)'}">${d > 0 ? '+' : ''}${fmtNum(d)}</span>`; }); };
+  draw();
+  $('#ivd', h).onchange = e => F.data = e.target.value;
+  $('#ivq', h).oninput = debounce(e => { F.q = e.target.value; draw(); });
+  $('#ivc', h).onchange = e => { F.classe = e.target.value; draw(); };
+  const pl = $('#ivpl', h); if (pl) pl.onclick = () => { let n = 0; prods.forEach(p => { if (has(p.saldoPlanilha) && (cont[p.id] === undefined || cont[p.id] === '')) { cont[p.id] = String(p.saldoPlanilha); n++; } }); draw(); toast(n ? `${n} item(ns) preenchidos com o saldo da planilha. Confira com a contagem física antes de salvar.` : 'Nenhum campo vazio com saldo na planilha.', n ? 'ok' : 'warn', 6000); };
+  $('#ivok', h).onclick = async () => {
+    const data = $('#ivd', h).value; if (!data) return toast('Informe a data do inventário.', 'err');
+    const itens = Object.entries(cont).filter(([id, v]) => v !== '' && v !== undefined && prod(id));
+    if (!itens.length) return toast('Nenhuma contagem informada.', 'warn');
+    if (itens.some(([, v]) => num(v) < 0)) return toast('A contagem não pode ser negativa.', 'err');
+    if (!await confirmDlg(`Registrar o inventário de ${itens.length} item(ns) em ${fmtDate(data)}? O saldo desses itens passa a ser a quantidade contada.`)) return;
+    const movs = itens.map(([id, v]) => ({ id: uid(), data, tipo: EST_INV, produtoId: id, qtd: num(v), valorUnit: (prod(id) || {}).valorUnit ?? null, obs: 'Inventário', saldoAnterior: estDe(id).saldo }));
+    await saveMany('estmov', movs, `Inventário de estoque em ${fmtDate(data)}: ${movs.length} item(ns)`);
+    UI.f.invCont = {}; toast('Inventário registrado.', 'ok'); render();
+  };
+  refreshIcons(h);
+}
+
+/* ===================== IMPORTAÇÃO — PLANILHA DE ESTOQUE ===================== */
+const IMPE = (() => {
+  const N = s => IMP.normI(s);
+  const iso = v => { if (v === null || v === undefined || v === '') return ''; if (typeof v === 'number' && v > 20000 && v < 80000) { const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); } if (v instanceof Date && !isNaN(v)) return v.getFullYear() + '-' + pad(v.getMonth() + 1) + '-' + pad(v.getDate()); const m = String(v).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`; const m2 = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/); return m2 ? m2[0] : ''; };
+  const nOrNull = v => { if (v === null || v === undefined || v === '') return null; if (typeof v === 'number') return v; const x = parseMoney(String(v)); return x === null || isNaN(x) ? null : x; };
+  /* ---- semelhança de nomes de produtos ---- */
+  const STOP = new Set(['TAM', 'TAMANHO', 'DE', 'DA', 'DO', 'DOS', 'DAS', 'COM', 'E', 'PAR', 'A', 'O', 'EM', 'PARA']);
+  const TAMS = new Set(['PP', 'P', 'M', 'G', 'GG', 'XG', 'XGG', 'EXG', 'EXGG', 'G1', 'G2', 'G3', 'G4']);
+  const tokens = s => N(s).split(' ').filter(t => t && !STOP.has(t)).map(t => t.length > 4 && t.endsWith('S') && !t.endsWith('SS') ? t.slice(0, -1) : t);
+  const tamDe = ts => ts.find(t => TAMS.has(t) || (/^\d{2}$/.test(t) && +t >= 33 && +t <= 64)) || '';
+  const tokEq = (a, b) => a === b || (a.length >= 3 && b.length >= 3 && (a.startsWith(b) || b.startsWith(a)) && !/^\d/.test(a));
+  function sim(a, b) {
+    const A = tokens(a), B = tokens(b); if (!A.length || !B.length) return 0;
+    const ta = tamDe(A), tb = tamDe(B); if (ta && tb && ta !== tb) return 0; if ((ta && !tb) || (!ta && tb)) { /* tamanho só de um lado: tolerado */ }
+    const inB = A.filter(x => B.some(y => tokEq(x, y))).length, inA = B.filter(y => A.some(x => tokEq(x, y))).length;
+    if (inB === A.length && inA === B.length) return 1;
+    const [peq, gra, comuns] = A.length <= B.length ? [A, B, inB] : [B, A, inA];
+    if (comuns === peq.length && peq.length >= 2 && gra.length - peq.length <= 2) return 0.9;
+    return (inB + inA) / (A.length + B.length) * 0.85;
+  }
+  /* escolhe o produto para (código, descrição) num conjunto */
+  function achar(lista, cod, desc) {
+    const C = N(cod);
+    const sc = lista.map(p => { let s = desc ? sim(desc, p.nome || '') : 0; const codOk = C && (N(p.codigo) === C || (p.codigosAlt || []).some(c => N(c) === C)); if (codOk && !p.nome && desc) s = Math.max(s, 0.95); if (codOk && desc && p.nome) { const A = tokens(desc), B = tokens(p.nome); if (A.length && A.every(x => B.some(y => tokEq(x, y)))) s = Math.max(s, 0.9); } if (codOk) s += desc ? 0.15 : 1; return { p, s }; }).filter(x => x.s > 0).sort((a, b) => b.s - a.s);
+    const t = sc[0]; if (!t || t.s < 0.75) return null; if (sc[1] && t.s - sc[1].s < 0.05 && sc[1].p !== t.p) return { amb: [t.p, sc[1].p] };
+    return { p: t.p, s: t.s };
+  }
+  const splitCod = s => { const m = String(s || '').trim().match(/^([A-Z]{2,5}-\d{1,4})\s*[–—-]\s*(.*)$/i); return m ? { cod: m[1].toUpperCase(), desc: m[2].trim() } : { cod: '', desc: String(s || '').trim() }; };
+  const hdrIdx = (rows, req) => rows.findIndex(r => { const t = (r || []).map(c => N(c)); return req.every(q => t.some(x => x.includes(q))); });
+  const colOf = (h, ...qs) => { const t = h.map(c => N(c)); for (const q of qs) { const i = t.findIndex(x => x === q); if (i >= 0) return i; } for (const q of qs) { const i = t.findIndex(x => x.includes(q)); if (i >= 0) return i; } return -1; };
+  const aoa = (wb, nome) => { const sh = wb.Sheets[nome]; if (!sh || !sh['!ref']) return []; const R = XLSX.utils.sheet_to_json(sh, { header: 1, raw: true, defval: null, blankrows: true }); R.base = XLSX.utils.decode_range(sh['!ref']).s.r + 1; return R; };
+  const lin = (R, idx) => (R.base || 1) + idx;
+  const achaAba = (wb, ...qs) => wb.SheetNames.find(n => qs.some(q => N(n).includes(q)));
+  function detect(wb) { return !!(achaAba(wb, 'CADASTRO PRODUTO') && (achaAba(wb, 'MOVIMENTA') || achaAba(wb, 'ESTOQUE PRINCIPAL'))); }
+  function ctMatch(nome) {
+    if (!nome || /^[—-]$/.test(String(nome).trim()) || /ESTOQUE|DESCARTE/.test(N(nome))) return { id: '', txt: nome || '' };
+    const mk = IMP.marcas(nome); const c = IMP.escolher(IMP.candidatos([nome], Object.assign({ forte: false }, mk, { corin: mk.corin ? true : false }), S.contratos.filter(x => !x.arquivado)), 0.7);
+    return c ? { id: c.x.id, txt: '', s: c.s } : { id: '', txt: nome, amb: true };
+  }
+  function parse(wb, fileName) {
+    const issues = [], res = { arquivo: fileName, issues, produtos: [], movs: [], epis: [], uniaoLog: [] };
+    const iss = (tipo, aba, ref, detalhe) => issues.push({ tipo, aba, ref, detalhe });
+    // base: produtos já cadastrados no sistema (cópias rasas para casamento)
+    const pool = S.produtos.map(p => ({ ref: p, id: p.id, codigo: p.codigo || '', nome: p.nome || '', codigosAlt: (p.codigosAlt || []).slice(), existente: true, dados: {}, origens: [] }));
+    const novoP = (o, origem) => { const p = Object.assign({ id: 'NP' + pool.length, codigo: '', nome: '', codigosAlt: [], existente: false, dados: {}, origens: [] }, o); p.origens.push(origem); pool.push(p); return p; };
+    const setD = (p, k, v, sobrescreve) => { if (v === null || v === undefined || v === '') return; if (sobrescreve || p.dados[k] === undefined || p.dados[k] === null || p.dados[k] === '') p.dados[k] = v; };
+    /* 1) Cadastro de produtos */
+    const abaC = achaAba(wb, 'CADASTRO PRODUTO');
+    if (abaC) {
+      const R = aoa(wb, abaC); const hi = hdrIdx(R, ['CODIGO', 'NOME']); const h = R[hi] || [];
+      const c = { cod: colOf(h, 'CODIGO'), nome: colOf(h, 'NOME DO PRODUTO', 'NOME'), cl: colOf(h, 'CLASSE'), un: colOf(h, 'UNIDADE'), min: colOf(h, 'ESTOQUE MINIMO', 'MINIMO'), per: colOf(h, 'PERIODICIDADE'), gar: colOf(h, 'GARANTIA'), vu: colOf(h, 'VALOR UNITARIO', 'VALOR'), forn: colOf(h, 'FORNECEDOR'), st: colOf(h, 'STATUS'), obs: colOf(h, 'OBSERVACOES', 'OBS') };
+      R.slice(hi + 1).forEach((r, i) => { if (!r || !r.some(v => v !== null && v !== '')) return;
+        const linha = lin(R, hi + 1 + i); const cod = String(r[c.cod] ?? '').trim().toUpperCase(), nome = String(r[c.nome] ?? '').replace(/\s+/g, ' ').trim();
+        if (!cod && !nome) return; if (/^TOTAL/.test(N(cod || nome))) return;
+        let p = null;
+        if (nome) { const m = achar(pool, '', nome); if (m && m.p && m.s >= 0.9) { p = m.p; if (cod && N(p.codigo) !== N(cod) && !p.codigosAlt.includes(cod)) { if (!p.codigo) p.codigo = cod; else p.codigosAlt.push(cod); } res.uniaoLog.push({ aba: abaC, linha, txt: `"${nome}"${cod ? ' (' + cod + ')' : ''} unido a "${p.nome}"${p.codigo ? ' (' + p.codigo + ')' : ''}` }); } }
+        if (!p && !nome && cod) { p = pool.find(x => !x.existente && N(x.codigo) === N(cod) && !x.nome) || pool.find(x => x.existente && (N(x.codigo) === N(cod) || x.codigosAlt.some(c => N(c) === N(cod))) && x.ref.origem && /Cadastro|Estoque/i.test(x.ref.origem.ref || '')) || pool.find(x => x.existente && N(x.codigo) === N(cod)) || null; }
+        if (!p) p = novoP({ codigo: cod, nome }, abaC + ' linha ' + linha); else p.origens.push(abaC + ' linha ' + linha);
+        const per = String(r[c.per] ?? '').trim();
+        setD(p, 'classe', r[c.cl] ? String(r[c.cl]).trim().toUpperCase() : ''); setD(p, 'unidade', r[c.un] ? String(r[c.un]).trim().toUpperCase() : ''); setD(p, 'minimo', nOrNull(r[c.min])); setD(p, 'periodicidade', per && !/PERIODICIDADE/.test(N(per)) ? per : ''); setD(p, 'garantia', r[c.gar] !== null && r[c.gar] !== undefined ? String(r[c.gar]).trim() : ''); setD(p, 'valorUnit', nOrNull(r[c.vu])); setD(p, 'fornecedor', r[c.forn] ? String(r[c.forn]).trim() : ''); setD(p, 'status', r[c.st] && /INATIV/.test(N(r[c.st])) ? 'Inativo' : ''); setD(p, 'obs', r[c.obs] ? String(r[c.obs]).trim() : '');
+        if (!nome) iss('Produto sem nome', abaC, 'linha ' + linha, `${cod}: o nome está vazio no cadastro${''}.`);
+      });
+      // códigos repetidos com nomes diferentes
+      const porCod = {}; pool.filter(p => p.codigo).forEach(p => (porCod[N(p.codigo)] = porCod[N(p.codigo)] || []).push(p));
+      Object.values(porCod).filter(a => a.length > 1).forEach(a => iss('Código repetido', abaC, a[0].codigo, `${a[0].codigo} é usado por ${a.length} produtos diferentes: ${a.map(p => '"' + (p.nome || 'sem nome') + '"').join(', ')}. Os produtos foram mantidos separados; corrija o código no cadastro.`));
+    }
+    /* 2) Estoque principal: completa cadastro e guarda o saldo da planilha (referência para o inventário) */
+    const abaE = achaAba(wb, 'ESTOQUE PRINCIPAL');
+    if (abaE) {
+      const R = aoa(wb, abaE); const hi = hdrIdx(R, ['CODIGO', 'PRODUTO', 'SALDO']); const h = R[hi] || [];
+      const c = { cod: colOf(h, 'CODIGO'), nome: colOf(h, 'PRODUTO'), cl: colOf(h, 'CLASSE'), un: colOf(h, 'UN'), ent: colOf(h, 'ENTRADAS'), sai: colOf(h, 'SAIDAS'), saldo: colOf(h, 'SALDO ATUAL', 'SALDO'), min: colOf(h, 'ESTOQUE MINIMO', 'MINIMO'), vu: colOf(h, 'VALOR UNIT') };
+      R.slice(hi + 1).forEach((r, i) => { if (!r || !r.some(v => v !== null && v !== '')) return;
+        const linha = lin(R, hi + 1 + i); const cod = String(r[c.cod] ?? '').trim().toUpperCase(), nome = String(r[c.nome] ?? '').replace(/\s+/g, ' ').trim(); if (!nome || /^TOTAL|^VALOR TOTAL/.test(N(r[0] || nome))) return;
+        let m = achar(pool, cod, nome); let p = m && m.p;
+        if (m && m.amb) { iss('Produto ambíguo', abaE, 'linha ' + linha, `"${nome}" (${cod}) parece com mais de um produto: ${m.amb.map(x => '"' + x.nome + '"').join(' e ')}. Criado como produto separado.`); p = null; }
+        if (p && !p.nome) { p.nome = nome; const cl = r[c.cl] ? String(r[c.cl]).trim().toUpperCase() : ''; if (cl) p.dados.classe = cl; iss('Nome completado', abaE, 'linha ' + linha, `${cod} estava sem nome no cadastro: recebeu "${nome}" da aba ${abaE}.`); }
+        else if (p && cod && N(p.codigo) !== N(cod) && !p.codigosAlt.includes(cod)) { p.codigosAlt.push(cod); res.uniaoLog.push({ aba: abaE, linha, txt: `"${nome}" (${cod}) é o mesmo produto que "${p.nome}" (${p.codigo || 's/ código'})` }); }
+        if (!p) { p = novoP({ codigo: cod, nome }, abaE + ' linha ' + linha); const outro = pool.find(x => x !== p && cod && N(x.codigo) === N(cod)); if (outro) iss('Código repetido', abaE, 'linha ' + linha, `${cod} "${nome}" não confere com o cadastro (${cod} = "${outro.nome || 'sem nome'}"). Cadastrado como produto separado com o mesmo código; corrija o código.`); }
+        else p.origens.push(abaE + ' linha ' + linha);
+        setD(p, 'classe', r[c.cl] ? String(r[c.cl]).trim().toUpperCase() : ''); setD(p, 'unidade', r[c.un] ? String(r[c.un]).trim().toUpperCase() : ''); setD(p, 'minimo', nOrNull(r[c.min])); setD(p, 'valorUnit', nOrNull(r[c.vu]));
+        p.saldoPlanilha = nOrNull(r[c.saldo]); p.entPlanilha = nOrNull(r[c.ent]); p.saiPlanilha = nOrNull(r[c.sai]);
+      });
+    }
+    const produtoDe = (cod, desc, aba, linha) => {
+      const m = achar(pool, cod, desc);
+      if (m && m.p) return m.p;
+      if (m && m.amb) iss('Produto ambíguo', aba, 'linha ' + linha, `"${cod ? cod + ' – ' : ''}${desc}" parece com ${m.amb.map(x => '"' + x.nome + '"').join(' e ')}. Vinculado ao primeiro; confira.`);
+      if (m && m.amb) return m.amb[0];
+      const nome = desc || cod; const p = novoP({ codigo: cod && !pool.some(x => N(x.codigo) === N(cod)) ? cod : '', nome: nome.toUpperCase() === nome ? nome : nome.charAt(0).toUpperCase() + nome.slice(1) }, aba + ' linha ' + linha);
+      iss('Produto não cadastrado', aba, 'linha ' + linha, `"${cod ? cod + ' – ' : ''}${desc}" não está no cadastro: criado como produto novo${cod && !p.codigo ? ' (código ' + cod + ' já usado por outro produto)' : ''}.`);
+      return p;
+    };
+    /* 3) Notas fiscais (uma linha por item) */
+    const abaN = achaAba(wb, 'NOTAS FISCAIS', 'NOTA FISCAL');
+    const nfDocs = new Set();
+    if (abaN) {
+      const R = aoa(wb, abaN); const hi = hdrIdx(R, ['NF', 'QTD']); const h = R[hi] || [];
+      const c = { data: colOf(h, 'DATA NF', 'DATA'), nf: colOf(h, 'N NF', 'NF'), forn: colOf(h, 'FORNECEDOR'), cod: colOf(h, 'CODIGO PRODUTO', 'CODIGO'), desc: colOf(h, 'DESCRICAO'), un: colOf(h, 'UN'), qtd: colOf(h, 'QTD'), vu: colOf(h, 'VALOR UNIT'), tipo: colOf(h, 'TIPO NF', 'TIPO'), dest: colOf(h, 'CONTRATO DEPARTAMENTO', 'CONTRATO', 'DEPARTAMENTO'), obs: colOf(h, 'OBSERVACOES', 'OBS') };
+      R.slice(hi + 1).forEach((r, i) => { if (!r || !r.some(v => v !== null && v !== '')) return;
+        const linha = lin(R, hi + 1 + i); const qtd = nOrNull(r[c.qtd]); const desc = String(r[c.desc] ?? '').trim(), cod = String(r[c.cod] ?? '').trim().toUpperCase();
+        if (/^TOTAL/.test(N(r[0]))) return; if (!qtd || (!desc && !cod)) return;
+        const t = N(r[c.tipo]), dest = String(r[c.dest] ?? '').trim();
+        const tipo = /DESCARTE/.test(t) || /DESCARTE/.test(N(dest)) ? 'Descarte' : /ENTRADA/.test(t) ? 'Entrada (compra/NF)' : /DEVOLU/.test(t) ? 'Devolução ao estoque' : 'Saída para contrato';
+        const p = produtoDe(cod, desc, abaN, linha); const ctm = tipo === 'Saída para contrato' ? ctMatch(dest) : { id: '', txt: /ESTOQUE/.test(N(dest)) ? '' : dest };
+        const forn = String(r[c.forn] ?? '').trim(); const doc = String(r[c.nf] ?? '').trim();
+        if (doc) nfDocs.add(N(doc) + '|' + p.id);
+        res.movs.push({ aba: abaN, linha, data: iso(r[c.data]), tipo, doc, fornecedor: tipo === 'Entrada (compra/NF)' && forn && forn !== '—' ? forn : '', p, txt: (cod ? cod + ' – ' : '') + desc, qtd, valorUnit: nOrNull(r[c.vu]), contratoId: ctm.id, destino: ctm.txt, obs: String(r[c.obs] ?? '').trim(), responsavel: '', colaborador: '' });
+        if (!iso(r[c.data])) iss('Data inválida', abaN, 'linha ' + linha, 'NF sem data válida.');
+      });
+    }
+    /* 4) Movimentações */
+    const abaM = achaAba(wb, 'MOVIMENTA');
+    if (abaM) {
+      const R = aoa(wb, abaM); const hi = hdrIdx(R, ['TIPO', 'PRODUTO', 'QTD']); const h = R[hi] || [];
+      const c = { data: colOf(h, 'DATA'), doc: colOf(h, 'NF DOC', 'DOC'), tipo: colOf(h, 'TIPO'), prod: colOf(h, 'PRODUTO'), un: colOf(h, 'UN'), qtd: colOf(h, 'QTD'), orig: colOf(h, 'ORIGEM'), dest: colOf(h, 'DESTINO'), resp: colOf(h, 'RESPONSAVEL'), ct: colOf(h, 'CONTRATO'), obs: colOf(h, 'OBSERVACOES', 'OBS') };
+      R.slice(hi + 1).forEach((r, i) => { if (!r || !r.some(v => v !== null && v !== '')) return;
+        const linha = lin(R, hi + 1 + i); const qtd = nOrNull(r[c.qtd]); const pt = String(r[c.prod] ?? '').trim(); if (!pt || !qtd) return;
+        const t = N(r[c.tipo]); const tipo = /ENTRADA/.test(t) ? 'Entrada (compra/NF)' : /DEVOLU/.test(t) ? 'Devolução ao estoque' : /DESCARTE/.test(t) ? 'Descarte' : /TRANSFER/.test(t) ? 'Transferência' : /AJUSTE|PERDA|AVARIA/.test(t) ? 'Ajuste (perda/avaria)' : 'Saída para contrato';
+        const { cod, desc } = splitCod(pt); const p = produtoDe(cod, desc, abaM, linha); const doc = String(r[c.doc] ?? '').trim();
+        if (tipo === 'Entrada (compra/NF)' && doc && nfDocs.has(N(doc) + '|' + p.id)) { iss('Já lançada pela NF', abaM, 'linha ' + linha, `${doc} (${pt}) já está na aba de Notas Fiscais: não foi lançada de novo.`); return; }
+        const ctTxt = String(r[c.ct] ?? '').trim() || String(r[c.dest] ?? '').trim(); const dest = String(r[c.dest] ?? '').trim();
+        const ctm = estSinal(tipo) < 0 && tipo !== 'Descarte' ? ctMatch(ctTxt && ctTxt !== '—' ? ctTxt : dest) : { id: '', txt: /ESTOQUE/.test(N(dest)) ? '' : dest };
+        const orig = String(r[c.orig] ?? '').trim();
+        res.movs.push({ aba: abaM, linha, data: iso(r[c.data]), tipo, doc, fornecedor: tipo === 'Entrada (compra/NF)' ? orig.replace(/^FORNECEDOR\s*/i, '') : '', p, txt: pt, qtd, valorUnit: null, contratoId: ctm.id, destino: ctm.txt, obs: String(r[c.obs] ?? '').trim(), responsavel: String(r[c.resp] ?? '').trim(), colaborador: '' });
+        if (!iso(r[c.data])) iss('Data inválida', abaM, 'linha ' + linha, `${pt}: movimentação sem data válida.`);
+        if (ctm.amb && ctm.txt) iss('Contrato não identificado', abaM, 'linha ' + linha, `"${ctm.txt}" não corresponde a um único contrato cadastrado: o destino ficou como texto. Vincule ao contrato na movimentação.`);
+      });
+    }
+    // possíveis duplicidades (mesmo produto, tipo e quantidade com até 7 dias e documentos diferentes)
+    res.movs.forEach((a, i) => res.movs.slice(i + 1).forEach(b => { if (a.p === b.p && a.tipo === b.tipo && a.qtd === b.qtd && a.aba !== b.aba && a.data && b.data && Math.abs(daysBetween(a.data, b.data)) <= 7 && N(a.doc) !== N(b.doc)) iss('Possível duplicidade', b.aba, 'linha ' + b.linha, `${b.tipo} de ${b.qtd} "${b.txt}" em ${fmtDate(b.data)} parece a mesma de ${a.aba} linha ${a.linha} (${fmtDate(a.data)}). Ambas foram importadas; exclua a repetida se for o caso.`); }));
+    /* 5) Controle de EPIs */
+    const abaP = achaAba(wb, 'CONTROLE EPI', 'EPIS');
+    if (abaP) {
+      const R = aoa(wb, abaP); const hi = hdrIdx(R, ['COLABORADOR', 'ENTREGA']); const h = R[hi] || [];
+      const c = { col: colOf(h, 'COLABORADOR'), mat: colOf(h, 'MATRICULA'), ct: colOf(h, 'CONTRATO'), epi: colOf(h, 'EPI'), ent: colOf(h, 'DATA ENTREGA', 'ENTREGA'), per: colOf(h, 'PERIODICIDADE'), qtd: colOf(h, 'QTD'), termo: colOf(h, 'ASSINATURA', 'TERMO') };
+      R.slice(hi + 1).forEach((r, i) => { if (!r || !r.some(v => v !== null && v !== '')) return;
+        const linha = lin(R, hi + 1 + i); const col = String(r[c.col] ?? '').replace(/\s+/g, ' ').trim(); if (!col || ['OK', 'ATENCAO', 'URGENTE', 'VENCIDO'].includes(N(col))) return;
+        const et = String(r[c.epi] ?? '').trim(); const { cod, desc } = splitCod(et); const p = et ? produtoDe(cod, desc, abaP, linha) : null;
+        const ctm = ctMatch(String(r[c.ct] ?? '').trim());
+        if (ctm.amb && ctm.txt) iss('Contrato não identificado', abaP, 'linha ' + linha, `"${ctm.txt}" (${col}) não corresponde a um único contrato: o posto ficou como texto.`);
+        const tv = String(r[c.termo] ?? '').trim();
+        res.epis.push({ aba: abaP, linha, colaborador: col, matricula: String(r[c.mat] ?? '').trim(), contratoId: ctm.id, posto: ctm.txt, p, txt: et, dataEntrega: iso(r[c.ent]), periodicidadeDias: periodDias(r[c.per]) ?? null, qtd: nOrNull(r[c.qtd]) || 1, termo: /✔|✓|SIM|^S$|^X$|OK|ASSINAD/i.test(tv) });
+      });
+    }
+    res.produtos = pool.filter(p => !p.existente || Object.keys(p.dados).length || p.saldoPlanilha !== undefined || p.codigosAlt.length !== (p.ref.codigosAlt || []).length || (!p.ref.nome && p.nome));
+    res.pool = pool;
+    return res;
+  }
+  /* chaves para reimportação sem duplicar */
+  const kMov = m => ['EST', m.data, m.tipo, N(m.txt), m.qtd, N(m.doc), N(m.destino || ''), m.contratoId || '', N(m.responsavel || '')].join('|');
+  const kEpi = e => ['EPI', N(e.colaborador), N(e.txt), e.dataEntrega].join('|');
+  function preview(res) {
+    const opts = { movs: true, epis: true, limpar: true }; let tab = 'res';
+    const mudaria = p => { const r = p.ref; return Object.entries(p.dados).some(([k, v]) => !has(r[k]) && has(v)) || (!r.nome && p.nome) || (!r.codigo && p.codigo) || p.codigosAlt.some(c => !(r.codigosAlt || []).includes(c) && c !== r.codigo) || (p.saldoPlanilha !== undefined && r.saldoPlanilha !== p.saldoPlanilha); };
+    const novos = res.produtos.filter(p => !p.existente), atual = res.produtos.filter(p => p.existente && mudaria(p));
+    const keys = new Set(res.movs.map(kMov)); const antigos = S.estmov.filter(m => m.importKey && /^EST\|/.test(m.importKey) && !keys.has(m.importKey));
+    const body = () => {
+      const T = { res: 'Resumo', prod: `Produtos (${novos.length + atual.length})`, mov: `Movimentações (${res.movs.length})`, epi: `EPIs (${res.epis.length})`, inc: `Inconsistências (${res.issues.length})` };
+      let h = `<div class="small muted" style="margin-bottom:8px">Arquivo: <b>${esc(res.arquivo)}</b> · planilha de Gestão de Estoque</div><div class="tabs">${Object.entries(T).map(([k, l]) => `<button data-et="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+      if (tab === 'res') h += `<div class="kpis">${kpiHTML([['Produtos novos', novos.length, 'package-plus', 'var(--verde)'], ['Produtos atualizados', atual.length, 'package-check', 'var(--navy)'], ['Entradas (NF)', res.movs.filter(m => estSinal(m.tipo) > 0).length, 'arrow-down-to-line', 'var(--ok)'], ['Saídas / descartes', res.movs.filter(m => estSinal(m.tipo) < 0).length, 'arrow-up-from-line', 'var(--warn)'], ['Entregas de EPI', res.epis.length, 'hard-hat', 'var(--cinza)'], ['Inconsistências', res.issues.length, 'alert-triangle', res.issues.length ? 'var(--warn)' : 'var(--ok)']])}</div>
+        <div class="card" style="margin-top:12px"><b>Para onde vai cada informação</b><ul class="small" style="margin:6px 0 0;padding-left:18px"><li><b>Cadastro Produtos</b> → Estoque › Saldo e produtos (código, classe, unidade, mínimo, periodicidade de troca, garantia, valor, fornecedor). Nomes iguais com códigos diferentes viram um só produto; códigos repetidos com nomes diferentes ficam separados e aparecem nas inconsistências.</li><li><b>Estoque Principal</b> → completa o cadastro (nome, mínimo, valor) e guarda o <b>saldo atual da planilha</b> como referência para o inventário. O saldo do sistema só começa a valer depois do inventário.</li><li><b>Notas Fiscais</b> → Movimentações (entradas por NF e descartes) e Compras e NFs.</li><li><b>Movimentações</b> → Movimentações (saídas para contratos, transferências, descartes). Entradas que já estão na aba de NF não são lançadas de novo.</li><li><b>Controle EPIs</b> → Controle de EPIs (entrega, próxima troca, termo). Não gera nova saída de estoque.</li><li><b>Início e Dashboard</b> são recalculados pelo sistema.</li></ul></div>`;
+      if (tab === 'prod') h += `<div class="tw" style="max-height:56vh"><table class="t"><thead><tr><th>Ação</th><th>Código</th><th>Produto</th><th>Classe</th><th>UN</th><th class="num">Mínimo</th><th class="num">Valor</th><th class="num">Saldo planilha</th><th>Origem</th></tr></thead><tbody>${novos.concat(atual).map(p => `<tr><td>${p.existente ? '<span class="tag info">Atualizar</span>' : '<span class="tag ok">Novo</span>'}</td><td>${esc(p.codigo || '—')}${p.codigosAlt.length ? `<div class="small muted">também ${esc(p.codigosAlt.join(', '))}</div>` : ''}</td><td>${esc(p.nome || '(sem nome)')}</td><td class="small">${esc(p.dados.classe || '')}</td><td>${esc(p.dados.unidade || '')}</td><td class="num">${has(p.dados.minimo) ? fmtNum(p.dados.minimo) : '—'}</td><td class="num">${has(p.dados.valorUnit) ? fmtBRL(p.dados.valorUnit) : '—'}</td><td class="num">${has(p.saldoPlanilha) ? fmtNum(p.saldoPlanilha) : '—'}</td><td class="small muted">${esc(p.origens.slice(0, 2).join('; '))}${p.origens.length > 2 ? '…' : ''}</td></tr>`).join('')}</tbody></table></div>${res.uniaoLog.length ? `<details style="margin-top:8px"><summary class="small">Produtos unidos por nome igual ou semelhante (${res.uniaoLog.length})</summary><ul class="small">${res.uniaoLog.map(u => `<li>${esc(u.aba)} linha ${u.linha}: ${esc(u.txt)}</li>`).join('')}</ul></details>` : ''}`;
+      if (tab === 'mov') h += `<div class="tw" style="max-height:56vh"><table class="t"><thead><tr><th>Origem</th><th>Data</th><th>Tipo</th><th>Na planilha</th><th>Produto no sistema</th><th class="num">Qtd</th><th>Destino</th><th>Responsável</th></tr></thead><tbody>${res.movs.map(m => `<tr><td class="small">${esc(m.aba)} ${m.linha}</td><td>${fmtDate(m.data)}</td><td class="small">${esc(m.tipo)}</td><td class="small">${esc(m.txt)}</td><td class="small">${esc((m.p.codigo ? m.p.codigo + ' – ' : '') + m.p.nome)}${!m.p.existente && m.p.origens[0] && m.p.origens[0].startsWith(m.aba + ' linha ' + m.linha) ? ' <span class="tag warn">novo</span>' : ''}</td><td class="num">${fmtNum(m.qtd)}</td><td class="small">${m.contratoId ? esc(ctNome(m.contratoId)) : m.destino ? `<span style="color:var(--warn)">${esc(m.destino)}</span>` : '—'}</td><td class="small">${esc(m.responsavel || m.fornecedor || '')}</td></tr>`).join('')}</tbody></table></div>`;
+      if (tab === 'epi') h += `<div class="tw" style="max-height:56vh"><table class="t"><thead><tr><th>Colaborador</th><th>Matrícula</th><th>Posto</th><th>Na planilha</th><th>Produto no sistema</th><th>Entrega</th><th class="num">Troca (dias)</th><th>Termo</th></tr></thead><tbody>${res.epis.map(e => `<tr><td>${esc(e.colaborador)}</td><td>${esc(e.matricula)}</td><td class="small">${e.contratoId ? esc(ctNome(e.contratoId)) : `<span style="color:var(--warn)">${esc(e.posto || '—')}</span>`}</td><td class="small">${esc(e.txt)}</td><td class="small">${e.p ? esc((e.p.codigo ? e.p.codigo + ' – ' : '') + e.p.nome) : '—'}</td><td>${fmtDate(e.dataEntrega)}</td><td class="num">${e.periodicidadeDias ?? '—'}</td><td>${e.termo ? 'Assinado' : 'Pendente'}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">Nenhuma entrega.</td></tr>'}</tbody></table></div>`;
+      if (tab === 'inc') h += `<div class="tw" style="max-height:56vh"><table class="t"><thead><tr><th>Tipo</th><th>Aba</th><th>Referência</th><th>Detalhe</th></tr></thead><tbody>${res.issues.map(i => `<tr><td>${esc(i.tipo)}</td><td class="small">${esc(i.aba)}</td><td class="small">${esc(i.ref)}</td><td class="small">${esc(i.detalhe)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nenhuma.</td></tr>'}</tbody></table></div><div class="row" style="margin-top:8px"><button class="btn sm" id="eincx">${icon('file-spreadsheet')} Exportar inconsistências</button></div>`;
+      h += `<div class="card" style="margin-top:12px;background:var(--card-2)"><b>Opções</b><label class="row"><input type="checkbox" id="eo1" ${opts.movs ? 'checked' : ''}> Importar movimentações (NFs e movimentações)</label><label class="row"><input type="checkbox" id="eo2" ${opts.epis ? 'checked' : ''}> Importar controle de EPIs</label>${antigos.length ? `<label class="row"><input type="checkbox" id="eo3" ${opts.limpar ? 'checked' : ''}> <span><b>Substituir ${antigos.length} movimentação(ões) de importações anteriores que não estão mais na planilha</b> (linhas corrigidas ou apagadas). Movimentações lançadas no site não são afetadas.</span></label>` : ''}<p class="small muted" style="margin:6px 0 0">Reimportar a planilha não duplica produtos nem movimentações. Produtos já cadastrados recebem apenas os campos vazios.</p></div>`;
+      return h;
+    };
+    const m = modal({ title: 'Prévia da importação — Estoque e Compras', size: 'lg', ic: 'file-search', body: body(), foot: `<button class="btn" data-x>Cancelar</button><button class="btn p" id="eimok">${icon('check')} Confirmar importação</button>` });
+    const readOpts = () => { const a = $('#eo1', m.el); if (!a) return; opts.movs = a.checked; opts.epis = $('#eo2', m.el).checked; const c = $('#eo3', m.el); if (c) opts.limpar = c.checked; };
+    const bind = () => { $$('[data-et]', m.el).forEach(b => b.onclick = () => { readOpts(); tab = b.dataset.et; m.body.innerHTML = body(); refreshIcons(m.el); bind(); }); const x = $('#eincx', m.el); if (x) x.onclick = () => exportData({ title: 'Inconsistências da importação de estoque', fmt: 'xlsx', cols: [{ l: 'Tipo', k: 'tipo' }, { l: 'Aba', k: 'aba' }, { l: 'Referência', k: 'ref' }, { l: 'Detalhe', k: 'detalhe' }], rows: res.issues, periodo: res.arquivo }); };
+    bind(); refreshIcons(m.el);
+    $('#eimok', m.el).onclick = async () => {
+      readOpts();
+      if (!await confirmDlg(`Importar ${novos.length} produto(s) novo(s), atualizar ${atual.length}${opts.movs ? `, ${res.movs.length} movimentação(ões)` : ''}${opts.epis ? ` e ${res.epis.length} entrega(s) de EPI` : ''}?`)) return;
+      try { $('#eimok', m.el).disabled = true; const r = await aplicar(res, opts); m.close(); toast(r, 'ok', 9000); go('estoque?tab=saldo'); } catch (e) { console.error(e); toast('Erro na importação: ' + esc(e.message), 'err', 8000); $('#eimok', m.el).disabled = false; }
+    };
+  }
+  async function aplicar(res, opts) {
+    const importId = uid(), now = Date.now(); const P = [], idDe = new Map();
+    for (const p of res.pool) {
+      if (p.existente) {
+        const r = p.ref; let mud = false;
+        Object.entries(p.dados).forEach(([k, v]) => { if (!has(r[k]) && has(v)) { r[k] = v; mud = true; } });
+        if (!r.nome && p.nome) { r.nome = p.nome; mud = true; }
+        if (!r.codigo && p.codigo) { r.codigo = p.codigo; mud = true; }
+        if (p.codigosAlt.length) { const alt = [...new Set((r.codigosAlt || []).concat(p.codigosAlt))].filter(c => c !== r.codigo); if (alt.length !== (r.codigosAlt || []).length) { r.codigosAlt = alt; mud = true; } }
+        if (p.saldoPlanilha !== undefined && r.saldoPlanilha !== p.saldoPlanilha) { r.saldoPlanilha = p.saldoPlanilha; mud = true; }
+        if (mud) P.push(r); idDe.set(p, r.id);
+      } else {
+        const o = Object.assign({ id: uid(), codigo: p.codigo, nome: p.nome || p.codigo, codigosAlt: p.codigosAlt, status: 'Ativo', origem: { arquivo: res.arquivo, ref: p.origens.join('; '), importId }, importKey: 'PROD|' + N(p.codigo) + '|' + N(p.nome) }, p.dados);
+        if (!o.status) o.status = 'Ativo'; if (p.saldoPlanilha !== undefined) o.saldoPlanilha = p.saldoPlanilha;
+        P.push(o); idDe.set(p, o.id);
+      }
+    }
+    if (P.length) await saveMany('produtos', P, `Produtos de estoque importados/atualizados: ${P.length}`);
+    for (const f of new Set(P.map(p => p.fornecedor).filter(Boolean))) await addForn(f);
+    let nm = 0, um = 0, ne = 0, rem = 0;
+    if (opts.movs) {
+      const idx = new Map(S.estmov.filter(m => m.importKey).map(m => [m.importKey, m])); const M = [];
+      for (const x of res.movs) {
+        const k = kMov(x); const pid = idDe.get(x.p); if (!pid) continue;
+        const d = { data: x.data, tipo: x.tipo, doc: x.doc, fornecedor: x.fornecedor, produtoId: pid, qtd: x.qtd, valorUnit: has(x.valorUnit) ? x.valorUnit : ((prod(pid) || {}).valorUnit ?? null), contratoId: x.contratoId, destino: x.destino, responsavel: x.responsavel, colaborador: x.colaborador, obs: x.obs, importKey: k, origem: { arquivo: res.arquivo, ref: x.aba + ' linha ' + x.linha, importId } };
+        let m = idx.get(k); if (m) { ['contratoId', 'destino'].forEach(f => { if (m[f] && !d[f]) delete d[f]; }); if (m.contratoId) { d.contratoId = m.contratoId; d.destino = m.destino; } Object.assign(m, d); um++; } else { m = Object.assign({ id: uid() }, d); nm++; idx.set(k, m); }
+        M.push(m);
+        if (x.fornecedor) await addForn(x.fornecedor); if (x.responsavel) await addResp(x.responsavel);
+      }
+      if (M.length) await saveMany('estmov', M);
+      if (opts.limpar) { const keys = new Set(res.movs.map(kMov)); const velhos = S.estmov.filter(m => m.importKey && /^EST\|/.test(m.importKey) && !keys.has(m.importKey)); for (const v of velhos) await DB.del('estmov', v.id); S.estmov = S.estmov.filter(m => !velhos.includes(m)); rem = velhos.length; }
+    }
+    if (opts.epis) {
+      const idx = new Map(S.epis.filter(e => e.importKey).map(e => [e.importKey, e])); const E = [];
+      for (const x of res.epis) {
+        const k = kEpi(x); const d = { colaborador: x.colaborador, matricula: x.matricula, posto: x.posto, produtoId: x.p ? idDe.get(x.p) : '', produtoTxt: x.p ? '' : x.txt, dataEntrega: x.dataEntrega, periodicidadeDias: x.periodicidadeDias, qtd: x.qtd, termo: x.termo, importKey: k, origem: { arquivo: res.arquivo, ref: x.aba + ' linha ' + x.linha, importId } };
+        let e = idx.get(k); if (e) { if (e.contratoId) delete d.posto; else d.contratoId = x.contratoId; Object.assign(e, d); } else { e = Object.assign({ id: uid(), contratoId: x.contratoId }, d); ne++; }
+        E.push(e);
+      }
+      if (E.length) await saveMany('epis', E);
+    }
+    const nP = P.filter(p => !res.pool.some(x => x.existente && x.ref === p)).length;
+    const resumo = `${nP} produto(s) novo(s), ${P.length - nP} atualizado(s); ${nm} movimentação(ões) nova(s)${um ? `, ${um} atualizada(s)` : ''}${rem ? `, ${rem} antiga(s) substituída(s)` : ''}; ${ne} entrega(s) de EPI`;
+    await save('importacoes', { id: importId, ts: now, arquivo: res.arquivo, tipo: 'Estoque', resumo, issues: res.issues }, { desc: 'Importação de estoque: ' + resumo });
+    estCalc();
+    return 'Importação concluída: ' + resumo + '.' + (res.issues.length ? ` ${res.issues.length} observação(ões) no relatório de inconsistências.` : '') + (S.estmov.some(m => m.tipo === EST_INV) ? '' : ' Próximo passo: faça o inventário inicial.');
+  }
+  return { detect, parse, preview, sim, achar };
+})();
+
 /* ===================== SHELL, NAVEGAÇÃO E INICIALIZAÇÃO ===================== */
 const NAV = [
   ['Visão geral'], ['dashboard', 'Dashboard Executivo', 'layout-dashboard'], ['empresas', 'Empresas', 'building-2'], ['contratos', 'Clientes e Contratos', 'file-signature'],
@@ -3103,14 +3574,13 @@ const AREA_INFO = {
   'Financeiro': { ic: 'wallet', cor: '#0F5A61', desc: 'Contas a receber e a pagar, fluxo de caixa, faturamento, medições e notas fiscais.' },
   'Prestação de contas e pessoal': { ic: 'clipboard-check', cor: '#1D4C86', desc: 'Checklists por contrato, benefícios, folha, FGTS, DCTFWeb, certidões e rescisões.' },
   'Gestão': { ic: 'briefcase', cor: '#2C8790', desc: 'Documentos, calendário de obrigações, DRE, indicadores, relatórios e plano de ação.' },
-  'Estoque e Compras': { ic: 'package', cor: '#3E6FA8', desc: 'Controle de estoque, materiais, pedidos e compras.' },
+  'Estoque e Compras': { ic: 'package', cor: '#3E6FA8', desc: 'Uniformes, EPIs e materiais: saldo, movimentações, compras e NFs, controle de EPIs e inventário.' },
   'Gestão de Exames': { ic: 'stethoscope', cor: '#2E7D6B', desc: 'Controle de exames ocupacionais dos colaboradores.' },
   'Sistema': { ic: 'settings', cor: '#5B6670', desc: 'Notificações, configurações, usuários e acesso, importação e backup.' }
 };
 const areaDe = r => (AREAS.find(g => g.mods.some(m => m[0] === r)) || (r === 'importacao' ? AREAS.find(g => g.nome === 'Sistema') : null) || {}).nome || '';
 UI.area = '';
 function emPreparacao(host, titulo, texto) { host.innerHTML = `<div class="card" style="max-width:760px"><h3>${icon('hammer')} ${esc(titulo)} — em preparação</h3><p>${texto}</p><button class="btn" data-go="inicio">${icon('arrow-left')} Voltar ao início</button></div>`; refreshIcons(host); }
-V.estoque = host => emPreparacao(host, 'Estoque e Compras', 'Este módulo será montado a partir da planilha de estoque e compras: itens, saldos, entradas e saídas por posto/contrato, pedidos e compras.');
 V.exames = host => emPreparacao(host, 'Gestão de Exames', 'Este módulo será montado em seguida: controle de exames ocupacionais (admissional, periódico, demissional, retorno e mudança de função), vencimentos e alertas.');
 V.inicio = host => {
   const resumo = {
@@ -3118,7 +3588,7 @@ V.inicio = host => {
     'Financeiro': () => { const n = S.receber.filter(r => matchEmp(r) && CALC.rec(r).st === 'Em atraso').length, m = S.pagar.filter(p => matchEmp(p) && CALC.pag(p).st === 'Vencido').length; return n || m ? `<span style="color:var(--err)">${n} a receber em atraso · ${m} conta(s) vencida(s)</span>` : 'Nenhum título em atraso'; },
     'Prestação de contas e pessoal': () => { const n = S.prestacoes.filter(p => matchEmp(p) && CALC.prest(p).cor === 'err').length; return n ? `<span style="color:var(--err)">${n} prestação(ões) atrasada(s)</span>` : 'Nenhuma prestação atrasada'; },
     'Gestão': () => `${S.planos.filter(p => matchEmp(p) && !['Concluído', 'Cancelado'].includes(p.status)).length} plano(s) de ação aberto(s)`,
-    'Estoque e Compras': () => '<span class="muted">Em preparação: aguardando a planilha de estoque e compras</span>',
+    'Estoque e Compras': () => { if (!S.produtos.length) return '<span class="muted">Importe a planilha de estoque para começar</span>'; estCalc(); const b = S.produtos.filter(p => p.status !== 'Inativo' && has(p.minimo) && ['Abaixo do mínimo', 'Sem estoque'].includes(estDe(p.id).sit) && estDe(p.id).inv).length; const v = S.epis.filter(e => ['Vencido', 'Urgente'].includes(epiCalc(e).sit)).length; const si = S.produtos.filter(p => p.status !== 'Inativo' && !estDe(p.id).inv).length; return b || v ? `<span style="color:var(--err)">${b} item(ns) abaixo do mínimo · ${v} EPI(s) a trocar</span>` : si ? `${S.produtos.length} produto(s) · ${si} sem inventário` : `${S.produtos.length} produto(s) · estoque em dia`; },
     'Gestão de Exames': () => '<span class="muted">Em preparação</span>',
     'Sistema': () => { const n = notificacoes().filter(x => !x.lida).length; return n ? `<span style="color:var(--err)">${n} notificação(ões) não lida(s)</span>` : 'Sem notificações pendentes'; }
   };

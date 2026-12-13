@@ -1,6 +1,6 @@
 /* ===================== NÚCLEO: utilitários, banco local, estado ===================== */
 'use strict';
-const APP = { nome: 'GESTÃO FINANCEIRA 360°', sub: 'GRADUAL & CORIN', versao: '1.1.0', schema: 2 };
+const APP = { nome: 'GESTÃO FINANCEIRA 360°', sub: 'GRADUAL & CORIN', versao: '1.2.0', schema: 3 };
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MES3 = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const $ = (s, r = document) => r.querySelector(s);
@@ -62,7 +62,7 @@ const novoTemplate = () => CK_PADRAO.map(([code, desc]) => ({ code, cat: +code.s
 const OBRIG = { obrigatorio: 'Obrigatório', quando_necessario: 'Somente quando necessário', dispensado: 'Dispensado' };
 
 /* ---------- Banco local (IndexedDB) ---------- */
-const STORES = ['empresas', 'contratos', 'competencias', 'prestacoes', 'controle', 'receber', 'pagar', 'notas', 'beneficios', 'folha', 'fgts', 'dctf', 'certidoes', 'rescisoes', 'contas', 'transferencias', 'medicoes', 'planos', 'documentos', 'log', 'config', 'importacoes'];
+const STORES = ['empresas', 'contratos', 'competencias', 'prestacoes', 'controle', 'receber', 'pagar', 'notas', 'beneficios', 'folha', 'fgts', 'dctf', 'certidoes', 'rescisoes', 'contas', 'transferencias', 'medicoes', 'planos', 'documentos', 'log', 'config', 'importacoes', 'produtos', 'estmov', 'epis'];
 const DB = {
   db: null, nome: 'gestao_financeira_360',
   open() {

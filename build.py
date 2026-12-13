@@ -4,7 +4,7 @@ Não incorpora nenhuma planilha: a importação é feita pelo upload do arquivo 
 from pathlib import Path
 ROOT = Path(__file__).parent
 SRC = ROOT / 'src'
-ORDEM = ['core.js', 'ui.js', 'auth.js', 'calc.js', 'importer.js', 'importer_fin.js', 'modules.js', 'dialogs.js', 'views1.js', 'views2.js', 'views3.js', 'app.js']
+ORDEM = ['core.js', 'ui.js', 'auth.js', 'calc.js', 'importer.js', 'importer_fin.js', 'modules.js', 'dialogs.js', 'views1.js', 'views2.js', 'views3.js', 'estoque.js', 'importer_est.js', 'app.js']
 html = (SRC / 'shell.html').read_text(encoding='utf-8')
 css = (SRC / 'style.css').read_text(encoding='utf-8')
 js = '\n'.join((SRC / f).read_text(encoding='utf-8') for f in ORDEM)

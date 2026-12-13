@@ -223,7 +223,7 @@ function camposPendentes(c) {
 function crudView(key, host, opt = {}) {
   const M = MODS[key];
   const F = UI.f[key] = UI.f[key] || {};
-  const base = () => S[M.store].filter(r => (M.store === 'certidoes' || M.store === 'dctf' ? empOk(r.empresaId) : matchEmp(r))).filter(r => M.noComp || matchComp(r)).filter(r => !opt.filter || opt.filter(r));
+  const base = () => S[M.store].filter(r => (M.grupo ? (!r.contratoId || matchEmp(r)) : M.store === 'certidoes' || M.store === 'dctf' ? empOk(r.empresaId) : matchEmp(r))).filter(r => M.noComp || matchComp(r)).filter(r => !opt.filter || opt.filter(r));
   const filtrar = () => {
     let rows = base();
     if (F.ct) rows = rows.filter(r => r.contratoId === F.ct || (r.rateio || []).some(x => x.contratoId === F.ct) || (key === 'contratos' && r.id === F.ct));
@@ -234,7 +234,7 @@ function crudView(key, host, opt = {}) {
   };
   host.innerHTML = `${opt.hideKpis ? '' : '<div class="kpis" id="ck_kpis" style="margin-bottom:14px"></div>'}
   <div class="toolbar"><div class="gsearch"><i data-lucide="search"></i><input id="ck_q" placeholder="Buscar…" value="${esc(F.q || '')}"></div>
-  ${key !== 'contratos' && M.store !== 'certidoes' && M.store !== 'dctf' ? `<select id="ck_ct" style="max-width:230px">${optList(ctOpts('Todos os contratos', true), F.ct)}</select>` : ''}
+  ${key !== 'contratos' && key !== 'produtos' && M.store !== 'certidoes' && M.store !== 'dctf' ? `<select id="ck_ct" style="max-width:230px">${optList(ctOpts('Todos os contratos', true), F.ct)}</select>` : ''}
   ${(M.filtros || []).map(f => `<select data-fl="${f.k}"><option value="">${esc(f.l)}: todos</option>${optList(typeof f.opts === 'function' ? f.opts() : f.opts, F[f.k])}</select>`).join('')}
   <span class="sp"></span><span id="ck_batch"></span>${exportMenu()}<button class="btn p" id="ck_new">${icon('plus')} ${esc(M.novo || 'Novo')}</button></div><div id="ck_tbl"></div>`;
   const draw = () => {

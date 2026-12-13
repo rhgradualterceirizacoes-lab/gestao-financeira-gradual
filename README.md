@@ -35,6 +35,15 @@ Depois do login, o sistema mostra as áreas de trabalho: **Visão geral**, **Fin
 
 Dashboard Executivo · Empresas · Clientes e Contratos · Contas a Receber · Contas a Pagar · Fluxo de Caixa · Faturamento · Notas Fiscais · Prestação de Contas (acompanhamento, controle geral mensal, checklist por contrato) · Benefícios · Folha de Pagamento · FGTS · DCTFWeb e INSS · Certidões · Rescisões Trabalhistas · Gestão de Documentos · Calendário de Obrigações · DRE Gerencial · Indicadores de Desempenho · Relatórios · Plano de Ação (5W2H) · Central de Notificações · Configurações · Backup e Segurança.
 
+## Estoque e Compras
+
+Estoque único do grupo (uniformes, EPIs e materiais), com abas: Painel, Saldo e produtos, Movimentações, Compras e NFs, Controle de EPIs e Inventário.
+
+- **Saldo** = última contagem do inventário + entradas − saídas lançadas depois dela. Produto sem inventário aparece como "Sem inventário" e não gera alerta de compra.
+- **Compras e NFs**: NF de compra com vários itens entra no estoque e o sistema pergunta se gera a conta a pagar (fornecedor, valor e categoria preenchidos). Sugestão de compra = mínimo − saldo.
+- **Controle de EPIs**: entrega por colaborador, próxima troca pela periodicidade do item (90 dias = 3 meses), termo assinado, alertas de vencido/urgente na Central de Notificações. A entrega pode baixar o estoque automaticamente.
+- **Importação** (Configurações › Importação) da planilha de Gestão de Estoque: Cadastro Produtos, Estoque Principal (saldo guardado como referência para o inventário), Notas Fiscais, Movimentações e Controle EPIs, com prévia, inconsistências e reimportação sem duplicar.
+
 ## Importação da planilha financeira
 
 Em **Configurações › Importação**, o sistema também aceita a planilha **Controle Financeiro e Fiscal** (abas Listagem, Lançamentos e Medições). O tipo de planilha é reconhecido automaticamente, e há uma prévia com conferência dos vínculos de contratos e um relatório de inconsistências. Cada aba vai para o seu lugar:

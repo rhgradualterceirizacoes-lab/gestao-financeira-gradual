@@ -18,14 +18,13 @@ const AREA_INFO = {
   'Financeiro': { ic: 'wallet', cor: '#0F5A61', desc: 'Contas a receber e a pagar, fluxo de caixa, faturamento, medições e notas fiscais.' },
   'Prestação de contas e pessoal': { ic: 'clipboard-check', cor: '#1D4C86', desc: 'Checklists por contrato, benefícios, folha, FGTS, DCTFWeb, certidões e rescisões.' },
   'Gestão': { ic: 'briefcase', cor: '#2C8790', desc: 'Documentos, calendário de obrigações, DRE, indicadores, relatórios e plano de ação.' },
-  'Estoque e Compras': { ic: 'package', cor: '#3E6FA8', desc: 'Controle de estoque, materiais, pedidos e compras.' },
+  'Estoque e Compras': { ic: 'package', cor: '#3E6FA8', desc: 'Uniformes, EPIs e materiais: saldo, movimentações, compras e NFs, controle de EPIs e inventário.' },
   'Gestão de Exames': { ic: 'stethoscope', cor: '#2E7D6B', desc: 'Controle de exames ocupacionais dos colaboradores.' },
   'Sistema': { ic: 'settings', cor: '#5B6670', desc: 'Notificações, configurações, usuários e acesso, importação e backup.' }
 };
 const areaDe = r => (AREAS.find(g => g.mods.some(m => m[0] === r)) || (r === 'importacao' ? AREAS.find(g => g.nome === 'Sistema') : null) || {}).nome || '';
 UI.area = '';
 function emPreparacao(host, titulo, texto) { host.innerHTML = `<div class="card" style="max-width:760px"><h3>${icon('hammer')} ${esc(titulo)} — em preparação</h3><p>${texto}</p><button class="btn" data-go="inicio">${icon('arrow-left')} Voltar ao início</button></div>`; refreshIcons(host); }
-V.estoque = host => emPreparacao(host, 'Estoque e Compras', 'Este módulo será montado a partir da planilha de estoque e compras: itens, saldos, entradas e saídas por posto/contrato, pedidos e compras.');
 V.exames = host => emPreparacao(host, 'Gestão de Exames', 'Este módulo será montado em seguida: controle de exames ocupacionais (admissional, periódico, demissional, retorno e mudança de função), vencimentos e alertas.');
 V.inicio = host => {
   const resumo = {
@@ -33,7 +32,7 @@ V.inicio = host => {
     'Financeiro': () => { const n = S.receber.filter(r => matchEmp(r) && CALC.rec(r).st === 'Em atraso').length, m = S.pagar.filter(p => matchEmp(p) && CALC.pag(p).st === 'Vencido').length; return n || m ? `<span style="color:var(--err)">${n} a receber em atraso · ${m} conta(s) vencida(s)</span>` : 'Nenhum título em atraso'; },
     'Prestação de contas e pessoal': () => { const n = S.prestacoes.filter(p => matchEmp(p) && CALC.prest(p).cor === 'err').length; return n ? `<span style="color:var(--err)">${n} prestação(ões) atrasada(s)</span>` : 'Nenhuma prestação atrasada'; },
     'Gestão': () => `${S.planos.filter(p => matchEmp(p) && !['Concluído', 'Cancelado'].includes(p.status)).length} plano(s) de ação aberto(s)`,
-    'Estoque e Compras': () => '<span class="muted">Em preparação: aguardando a planilha de estoque e compras</span>',
+    'Estoque e Compras': () => { if (!S.produtos.length) return '<span class="muted">Importe a planilha de estoque para começar</span>'; estCalc(); const b = S.produtos.filter(p => p.status !== 'Inativo' && has(p.minimo) && ['Abaixo do mínimo', 'Sem estoque'].includes(estDe(p.id).sit) && estDe(p.id).inv).length; const v = S.epis.filter(e => ['Vencido', 'Urgente'].includes(epiCalc(e).sit)).length; const si = S.produtos.filter(p => p.status !== 'Inativo' && !estDe(p.id).inv).length; return b || v ? `<span style="color:var(--err)">${b} item(ns) abaixo do mínimo · ${v} EPI(s) a trocar</span>` : si ? `${S.produtos.length} produto(s) · ${si} sem inventário` : `${S.produtos.length} produto(s) · estoque em dia`; },
     'Gestão de Exames': () => '<span class="muted">Em preparação</span>',
     'Sistema': () => { const n = notificacoes().filter(x => !x.lida).length; return n ? `<span style="color:var(--err)">${n} notificação(ões) não lida(s)</span>` : 'Sem notificações pendentes'; }
   };
