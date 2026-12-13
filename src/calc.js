@@ -92,7 +92,7 @@ const last12 = (end = UI.comp && UI.comp !== '*' && UI.comp !== 'SEM' ? UI.comp 
 /* ---------- Rateio de despesas ---------- */
 function despesaPorContrato(p) { // retorna [{contratoId, valor}] de acordo com o rateio
   const base = CALC.pag(p).valor;
-  if (p.rateio && p.rateio.length) return p.rateio.map(x => ({ contratoId: x.contratoId, valor: round2(base * num(x.pct) / 100) }));
+  if (p.rateio && p.rateio.length) { const sv = round2(sum(p.rateio, x => num(x.valor))); if (p.rateio.every(x => has(x.valor)) && Math.abs(sv - base) < 0.01) return p.rateio.map(x => ({ contratoId: x.contratoId, valor: round2(num(x.valor)) })); return p.rateio.map(x => ({ contratoId: x.contratoId, valor: round2(base * num(x.pct) / 100) })); }
   return [{ contratoId: p.contratoId || '', valor: base }];
 }
 /* ---------- DRE gerencial ---------- */

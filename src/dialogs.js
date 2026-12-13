@@ -73,27 +73,45 @@ async function gerarTitulo(n) {
   toast('Título a receber gerado.', 'ok');
 }
 function rateioDlg(p) {
-  let rows = (p.rateio || []).map(x => Object.assign({}, x));
-  const draw = () => `<p class="small muted">Distribua o valor de ${fmtBRL(CALC.pag(p).valor)} entre contratos. A soma deve ser 100%.</p><table class="t"><thead><tr><th>Contrato</th><th class="num">%</th><th class="num">Valor</th><th></th></tr></thead><tbody>${rows.map((r, i) => `<tr><td><select data-rc="${i}" style="width:100%">${optList(ctOpts('Selecione', true), r.contratoId)}</select></td><td class="num"><input data-rp="${i}" type="number" step="0.01" value="${r.pct}" style="width:90px"></td><td class="num">${fmtBRL(CALC.pag(p).valor * num(r.pct) / 100)}</td><td><button class="btn sm d" data-rd="${i}">${icon('x')}</button></td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td class="num" style="color:${Math.abs(sum(rows, 'pct') - 100) < 0.01 || !rows.length ? 'inherit' : 'var(--err)'}">${fmtNum(sum(rows, 'pct'), 2)}%</td><td></td><td></td></tr></tfoot></table><div class="row" style="margin-top:8px"><button class="btn sm" id="radd">${icon('plus')} Adicionar contrato</button><button class="btn sm" id="rig">Dividir igualmente</button><button class="btn sm" id="rcol">Proporcional ao nº de colaboradores</button><button class="btn sm" id="rval">Proporcional ao valor do contrato</button></div>`;
+  const total = CALC.pag(p).valor;
+  let rows = (p.rateio || []).map(x => ({ contratoId: x.contratoId, pct: num(x.pct), valor: has(x.valor) ? num(x.valor) : round2(total * num(x.pct) / 100) }));
+  const pctDe = v => total ? Math.round(v / total * 100 * 10000) / 10000 : 0;
+  const fmtP = v => fmtNum(v, 2).replace(/,00$/, '');
+  const draw = () => `<div class="row" style="justify-content:space-between;margin-bottom:8px"><span>Valor da despesa: <b>${fmtBRL(total)}</b></span><span class="small muted">Digite o <b>valor</b> ou o <b>percentual</b> de cada contrato — o outro campo é calculado automaticamente.</span></div>
+    <div class="tw"><table class="t"><thead><tr><th>Contrato</th><th class="num" style="width:150px">Valor (R$)</th><th class="num" style="width:110px">%</th><th style="width:40px"></th></tr></thead><tbody>${rows.map((r, i) => `<tr><td><select data-rc="${i}" style="width:100%">${optList(ctOpts('Selecione', true), r.contratoId)}</select></td><td class="num"><input data-rv="${i}" data-money inputmode="decimal" value="${esc(maskMoneyStr(r.valor))}" style="width:130px;text-align:right"></td><td class="num"><input data-rp="${i}" type="number" step="0.01" min="0" value="${esc(fmtP(r.pct).replace(/\./g, '').replace(',', '.'))}" style="width:90px;text-align:right"></td><td><button class="btn sm d" data-rd="${i}" title="Remover">${icon('x')}</button></td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total rateado</td><td class="num" id="rtv"></td><td class="num" id="rtp"></td><td></td></tr><tr><td>Falta distribuir</td><td class="num" id="rfv"></td><td class="num" id="rfp"></td><td></td></tr></tfoot></table></div>
+    <div class="row" style="margin-top:8px"><button class="btn sm" id="radd">${icon('plus')} Adicionar contrato</button><button class="btn sm" id="rsaldo" title="Coloca o valor que falta na última linha">${icon('corner-down-right')} Lançar saldo na última linha</button><button class="btn sm" id="rig">Dividir igualmente</button><button class="btn sm" id="rcol">Proporcional ao nº de colaboradores</button><button class="btn sm" id="rval">Proporcional ao valor do contrato</button></div>`;
   const m = modal({ title: 'Rateio da despesa', ic: 'split', body: draw(), foot: `<button class="btn d" id="rclr">Remover rateio</button><button class="btn" data-x>Cancelar</button><button class="btn p" id="rsv">Salvar</button>` });
-  const prop = f => { const tot = sum(rows, r => f(ct(r.contratoId) || {})); if (!tot) return toast('Dados insuficientes nos contratos selecionados.', 'warn'); rows.forEach(r => r.pct = round2(num(f(ct(r.contratoId) || {})) / tot * 100)); fix(); };
-  const fix = () => { const d = round2(100 - sum(rows, 'pct')); if (rows.length) rows[rows.length - 1].pct = round2(num(rows[rows.length - 1].pct) + d); redraw(); };
-  const redraw = () => { m.body.innerHTML = draw(); refreshIcons(m.el); bind(); };
+  const totais = () => {
+    const tv = round2(sum(rows, 'valor')), tp = Math.round(sum(rows, 'pct') * 100) / 100, fv = round2(total - tv), fp = Math.round((100 - tp) * 100) / 100;
+    const ok = Math.abs(fv) < 0.01; const cor = ok ? 'var(--ok)' : 'var(--err)';
+    $('#rtv', m.el).textContent = fmtBRL(tv); $('#rtp', m.el).textContent = fmtP(tp) + '%';
+    $('#rfv', m.el).innerHTML = `<b style="color:${cor}">${fmtBRL(fv)}</b>`; $('#rfp', m.el).innerHTML = `<b style="color:${cor}">${fmtP(fp)}%</b>`;
+  };
+  const redraw = () => { m.body.innerHTML = draw(); refreshIcons(m.el); bindMasks(m.el); bind(); totais(); };
+  const setValor = (i, v) => { rows[i].valor = round2(v); rows[i].pct = pctDe(rows[i].valor); };
+  const prop = f => { const pesos = rows.map(r => num(f(ct(r.contratoId) || {}))); const tot = sum(pesos); if (!tot) return toast('Dados insuficientes nos contratos selecionados.', 'warn'); rows.forEach((r, i) => setValor(i, total * pesos[i] / tot)); fechar(); };
+  const fechar = () => { if (!rows.length) return redraw(); const d = round2(total - sum(rows, 'valor')); const u = rows.length - 1; setValor(u, rows[u].valor + d); redraw(); };
   const bind = () => {
-    $$('[data-rc]', m.el).forEach(s => s.onchange = () => { rows[+s.dataset.rc].contratoId = s.value; });
-    $$('[data-rp]', m.el).forEach(s => s.onchange = () => { rows[+s.dataset.rp].pct = num(s.value); redraw(); });
-    $$('[data-rd]', m.el).forEach(s => s.onclick = () => { rows.splice(+s.dataset.rd, 1); redraw(); });
-    $('#radd', m.el).onclick = () => { rows.push({ contratoId: '', pct: 0 }); redraw(); };
-    $('#rig', m.el).onclick = () => { rows.forEach(r => r.pct = round2(100 / rows.length)); fix(); };
+    $$('[data-rc]', m.el).forEach(x => x.onchange = () => { rows[+x.dataset.rc].contratoId = x.value; });
+    $$('[data-rv]', m.el).forEach(x => x.oninput = () => { const i = +x.dataset.rv; setValor(i, parseMoney(x.value) || 0); $(`[data-rp="${i}"]`, m.el).value = String(Math.round(rows[i].pct * 100) / 100); totais(); });
+    $$('[data-rp]', m.el).forEach(x => x.oninput = () => { const i = +x.dataset.rp; rows[i].pct = num(x.value); rows[i].valor = round2(total * rows[i].pct / 100); $(`[data-rv="${i}"]`, m.el).value = maskMoneyStr(rows[i].valor); totais(); });
+    $$('[data-rd]', m.el).forEach(x => x.onclick = () => { rows.splice(+x.dataset.rd, 1); redraw(); });
+    $('#radd', m.el).onclick = () => { const falta = round2(total - sum(rows, 'valor')); rows.push({ contratoId: '', valor: falta > 0 ? falta : 0, pct: pctDe(falta > 0 ? falta : 0) }); redraw(); const ult = $$('[data-rc]', m.el).pop(); ult && ult.focus(); };
+    $('#rsaldo', m.el).onclick = () => { if (!rows.length) return toast('Adicione um contrato primeiro.', 'warn'); fechar(); };
+    $('#rig', m.el).onclick = () => { rows.forEach((r, i) => setValor(i, total / rows.length)); fechar(); };
     $('#rcol', m.el).onclick = () => prop(c => c.qtdColab);
     $('#rval', m.el).onclick = () => prop(c => c.valorMensal);
   };
-  bind();
+  bindMasks(m.el); bind(); totais();
   $('#rclr', m.el).onclick = async () => { p.rateio = []; await save('pagar', p, { desc: 'Rateio removido' }); m.close(); render(); };
   $('#rsv', m.el).onclick = async () => {
     if (rows.some(r => !r.contratoId)) return toast('Selecione o contrato em todas as linhas.', 'warn');
-    if (rows.length && Math.abs(sum(rows, 'pct') - 100) > 0.01) return toast('A soma dos percentuais deve ser 100%.', 'err');
-    p.rateio = rows; await save('pagar', p, { desc: 'Rateio definido (' + rows.length + ' contratos)' }); m.close(); toast('Rateio salvo.', 'ok'); render();
+    if (new Set(rows.map(r => r.contratoId)).size !== rows.length) return toast('Há contrato repetido no rateio.', 'warn');
+    if (rows.some(r => r.valor < 0)) return toast('Valores negativos não são permitidos.', 'err');
+    if (rows.length && Math.abs(round2(total - sum(rows, 'valor'))) >= 0.01) return toast(`A soma dos valores (${fmtBRL(sum(rows, 'valor'))}) deve ser igual ao valor da despesa (${fmtBRL(total)}). Use "Lançar saldo na última linha".`, 'err', 6000);
+    p.rateio = rows.map(r => ({ contratoId: r.contratoId, valor: round2(r.valor), pct: pctDe(r.valor) }));
+    await save('pagar', p, { desc: 'Rateio definido (' + rows.length + ' contratos)' }); m.close(); toast('Rateio salvo.', 'ok'); render();
   };
 }
 function vincCertDlg(c) {
