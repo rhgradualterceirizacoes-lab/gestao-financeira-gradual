@@ -6,7 +6,10 @@
      sobrescrever o que outra pessoa gravou em outro registro.
    - Anexos (arquivos) continuam somente no computador de quem enviou (plano gratuito sem Storage).
    As regras de segurança estão em firestore.rules (publicar no console do Firebase). */
-const FIREBASE_CONFIG = null; // ← preencher com o firebaseConfig do app Web do projeto
+const FIREBASE_CONFIG = { // projeto gestao-gradual-corin (a apiKey do Firebase não é secreta; a proteção vem das regras do Firestore)
+  apiKey: 'AIzaSyBUvX5EqcNUYHxXeQmcownQlFJJDbqI3r8', authDomain: 'gestao-gradual-corin.firebaseapp.com', projectId: 'gestao-gradual-corin',
+  storageBucket: 'gestao-gradual-corin.firebasestorage.app', messagingSenderId: '945317064120', appId: '1:945317064120:web:d98056482f218914dbb34d'
+};
 const CLOUD = (() => {
   const SDK = 'https://cdn.jsdelivr.net/npm/firebase@10.12.2/';
   const DOMINIO = '@gestao360.app';
