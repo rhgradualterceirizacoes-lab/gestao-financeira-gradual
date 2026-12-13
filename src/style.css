@@ -263,3 +263,4 @@ body.collapsed #side .brand.has-logo .logo{display:grid}
 .exdoc-foot{text-align:center;font-size:10.5px;color:var(--text-2);line-height:1.7;margin:10px 0 0}
 @media (max-width:700px){.exh-b{flex-wrap:wrap;padding:16px}.exh-bd{align-items:flex-start}.ex-tipos{grid-template-columns:repeat(2,1fr)}.ex-sig{grid-template-columns:1fr}.exs{padding:14px 16px}.ex-kv{grid-template-columns:1fr}}
 @media print{.exh,.exs-l>span,.ex-tipo span.sel,.ex-ex span.sel i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.ex-ass{display:block;font-style:normal;font-size:10px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--verde);margin-top:3px}.ex-ass svg{width:12px;height:12px;vertical-align:-2px}.ex-ass.pend{color:var(--warn)}
