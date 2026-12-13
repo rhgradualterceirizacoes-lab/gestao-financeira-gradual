@@ -202,6 +202,9 @@ const IMP = (() => {
     const seg = cands[1]; if (seg && top.s - seg.s < 0.05 && (seg.x.empresaId || '') !== (top.x.empresaId || '')) return null;
     return top;
   }
+  // nomes do controle geral (Planilha1) confirmados pelo usuário
+  const ALIAS_ABA = { 'TRADE CENTER CORIN': 'TRADE VIG', 'TRADE CENTER': 'TRADE APOIO' };
+  const ALIAS_COD = { 'TRADE CENTER CORIN': 'CT-025', 'TRADE VIG': 'CT-025', 'TRADE CENTER': 'CT-026', 'TRADE APOIO': 'CT-026' };
   function propose(res, existentes) {
     const props = []; // {key, nome, origem:[...], acao:'novo'|'existente', existenteId, sugestaoEmpresa, avisos:[]}
     const exCands = (existentes || []).map(c => ({ key: 'EX:' + c.id, nome: c.nome }));
@@ -213,6 +216,8 @@ const IMP = (() => {
     (res.controle?.linhas || []).forEach(l => { const p = add(l.nome, res.controle.aba + ' linha ' + l.linha); p.controle = l; });
     const cands = () => props.map(p => ({ key: p.key, nome: p.nome }));
     res.checklists.forEach(ch => {
+      const pa = props.find(x => x.controle && !x.checklist && ALIAS_ABA[normI(x.nome)] === normI(ch.aba));
+      if (pa) { pa.nome = nomeDaAba(ch); pa.checklist = ch; pa.origem.push('Aba ' + ch.aba); return; }
       const qa = ['CORIN', 'VIG', 'APOIO'].filter(q => toks(ch.aba).has(q) && !toks(ch.cliente).has(q));
       const m = bestMatch([ch.aba, ch.cliente + (qa.length ? ' ' + qa.join(' ') : '')], cands());
       let p;
@@ -242,6 +247,7 @@ const IMP = (() => {
     // vínculo com contratos já cadastrados: prioriza quem tem checklist; registros só de FGTS se unem ao contrato já escolhido
     if ((existentes || []).length) {
       props.forEach(p => { const m = marcas(p.nome + ' ' + (p.checklist ? p.checklist.aba : '')); p.cands = candidatos([p.nome, p.checklist ? p.checklist.cliente : '', ...(p.fgts || []).map(f => f.nome)], { corin: m.corin ? true : false, sub: m.sub, forte: false }, existentes); p.prio = (p.checklist ? 0.15 : 0) - (!p.checklist && !p.controle ? 0.2 : 0); });
+      props.forEach(p => { const cod = ALIAS_COD[normI(p.checklist ? p.checklist.aba : p.nome)] || ALIAS_COD[normI(p.nome)]; const x = cod && existentes.find(c => !c.arquivado && c.codigo && normI(c.codigo) === normI(cod)); if (x) { p.cands = [{ x, s: 1 }]; p.prio = 1; } });
       const usados = new Map();
       props.map(p => ({ p, k: escolher(p.cands) })).filter(o => o.k).sort((a, b) => (b.k.s + b.p.prio) - (a.k.s + a.p.prio)).forEach(({ p, k }) => {
         const dono = usados.get(k.x.id);
@@ -266,6 +272,6 @@ const IMP = (() => {
     if (a === 'TRADE APOIO') return 'TRADE CENTER APOIO';
     return String(ch.cliente || ch.aba).toUpperCase().replace(/\s+/g, ' ').trim();
   }
-  return { parse, propose, normI, score, flagsFromObs, emailsOf, candidatos, escolher, marcas, simCore };
+  return { ALIAS_COD, parse, propose, normI, score, flagsFromObs, emailsOf, candidatos, escolher, marcas, simCore };
 })();
 if (typeof module !== 'undefined') module.exports = IMP;

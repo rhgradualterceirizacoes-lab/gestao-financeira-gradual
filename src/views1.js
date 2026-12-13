@@ -132,8 +132,8 @@ function conferenciaView(host) {
   $$('[data-uni]', host).forEach(b => b.onclick = async () => { const p = pares[+b.dataset.uni]; const m = modal({ title: 'Unificar contratos', size: 'sm', body: `<p>Qual contrato deve ser <b>mantido</b>? Todos os registros (checklists, financeiro, documentos) do outro serão transferidos e ele será arquivado.</p><label class="row"><input type="radio" name="keep" value="a" checked> ${esc(p.a.nome)}</label><label class="row"><input type="radio" name="keep" value="b"> ${esc(p.b.nome)}</label>`, foot: `<button class="btn" data-x>Cancelar</button><button class="btn d" id="unok">Unificar</button>` }); $('#unok', m.el).onclick = async () => { const keep = $('input[name=keep]:checked', m.el).value === 'a' ? p.a : p.b, drop = keep === p.a ? p.b : p.a; await unificar(keep, drop); m.close(); render(); }; });
   $$('[data-atrok]', host).forEach(b => b.onclick = async () => { const c = ct(b.dataset.atrok), v = $(`[data-atr="${c.id}"]`, host).value; if (!v) return toast('Selecione a empresa.', 'warn'); c.empresaId = v; await save('contratos', c, { desc: 'Empresa atribuída na conferência: ' + c.nome }); S.prestacoes.filter(p => p.contratoId === c.id).forEach(p => p.empresaId = v); await saveMany('prestacoes', S.prestacoes.filter(p => p.contratoId === c.id)); toast('Empresa atribuída.', 'ok'); render(); });
 }
-async function unificar(keep, drop) {
-  for (const st of ['prestacoes', 'controle', 'receber', 'pagar', 'notas', 'beneficios', 'folha', 'fgts', 'rescisoes', 'planos', 'documentos']) {
+async function unificar(keep, drop, silent) {
+  for (const st of ['prestacoes', 'controle', 'receber', 'pagar', 'notas', 'beneficios', 'folha', 'fgts', 'rescisoes', 'planos', 'documentos', 'medicoes']) {
     const arr = S[st].filter(r => r.contratoId === drop.id);
     for (const r of arr) {
       if (st === 'prestacoes' || st === 'controle') { const nid = keep.id + '|' + r.comp; if (S[st].some(x => x.id === nid)) { r.obs = (r.obs || '') + ' [unificado de ' + drop.nome + ']'; await DB.del(st, r.id); S[st] = S[st].filter(x => x !== r); r.id = nid + '|' + drop.id.slice(0, 4); } else { await DB.del(st, r.id); S[st] = S[st].filter(x => x !== r); r.id = nid; } }
@@ -141,7 +141,17 @@ async function unificar(keep, drop) {
     }
   }
   drop.arquivado = true; drop.obs = (drop.obs || '') + `\nUnificado em ${keep.nome} em ${fmtDate(today())}.`; await save('contratos', drop, { desc: 'Unificação: ' + drop.nome + ' → ' + keep.nome });
-  toast('Contratos unificados.', 'ok');
+  if (!silent) toast('Contratos unificados.', 'ok');
+}
+/* Contratos do controle geral (Planilha1) confirmados pelo usuário: TRADE CENTER CORIN = CT-025, TRADE CENTER = CT-026 */
+async function corrigirAliasContratos() {
+  let n = 0;
+  for (const [nome, cod] of [['TRADE CENTER CORIN', 'CT-025'], ['TRADE CENTER', 'CT-026']]) {
+    const keep = S.contratos.find(c => !c.arquivado && c.codigo && IMP.normI(c.codigo) === IMP.normI(cod));
+    const drop = S.contratos.find(c => !c.arquivado && !c.codigo && c !== keep && IMP.normI(c.nome) === nome);
+    if (keep && drop) { await unificar(keep, drop, true); n++; }
+  }
+  return n;
 }
 
 /* ---------- Prestação de contas ---------- */

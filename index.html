@@ -1223,6 +1223,9 @@ const IMP = (() => {
     const seg = cands[1]; if (seg && top.s - seg.s < 0.05 && (seg.x.empresaId || '') !== (top.x.empresaId || '')) return null;
     return top;
   }
+  // nomes do controle geral (Planilha1) confirmados pelo usuário
+  const ALIAS_ABA = { 'TRADE CENTER CORIN': 'TRADE VIG', 'TRADE CENTER': 'TRADE APOIO' };
+  const ALIAS_COD = { 'TRADE CENTER CORIN': 'CT-025', 'TRADE VIG': 'CT-025', 'TRADE CENTER': 'CT-026', 'TRADE APOIO': 'CT-026' };
   function propose(res, existentes) {
     const props = []; // {key, nome, origem:[...], acao:'novo'|'existente', existenteId, sugestaoEmpresa, avisos:[]}
     const exCands = (existentes || []).map(c => ({ key: 'EX:' + c.id, nome: c.nome }));
@@ -1234,6 +1237,8 @@ const IMP = (() => {
     (res.controle?.linhas || []).forEach(l => { const p = add(l.nome, res.controle.aba + ' linha ' + l.linha); p.controle = l; });
     const cands = () => props.map(p => ({ key: p.key, nome: p.nome }));
     res.checklists.forEach(ch => {
+      const pa = props.find(x => x.controle && !x.checklist && ALIAS_ABA[normI(x.nome)] === normI(ch.aba));
+      if (pa) { pa.nome = nomeDaAba(ch); pa.checklist = ch; pa.origem.push('Aba ' + ch.aba); return; }
       const qa = ['CORIN', 'VIG', 'APOIO'].filter(q => toks(ch.aba).has(q) && !toks(ch.cliente).has(q));
       const m = bestMatch([ch.aba, ch.cliente + (qa.length ? ' ' + qa.join(' ') : '')], cands());
       let p;
@@ -1263,6 +1268,7 @@ const IMP = (() => {
     // vínculo com contratos já cadastrados: prioriza quem tem checklist; registros só de FGTS se unem ao contrato já escolhido
     if ((existentes || []).length) {
       props.forEach(p => { const m = marcas(p.nome + ' ' + (p.checklist ? p.checklist.aba : '')); p.cands = candidatos([p.nome, p.checklist ? p.checklist.cliente : '', ...(p.fgts || []).map(f => f.nome)], { corin: m.corin ? true : false, sub: m.sub, forte: false }, existentes); p.prio = (p.checklist ? 0.15 : 0) - (!p.checklist && !p.controle ? 0.2 : 0); });
+      props.forEach(p => { const cod = ALIAS_COD[normI(p.checklist ? p.checklist.aba : p.nome)] || ALIAS_COD[normI(p.nome)]; const x = cod && existentes.find(c => !c.arquivado && c.codigo && normI(c.codigo) === normI(cod)); if (x) { p.cands = [{ x, s: 1 }]; p.prio = 1; } });
       const usados = new Map();
       props.map(p => ({ p, k: escolher(p.cands) })).filter(o => o.k).sort((a, b) => (b.k.s + b.p.prio) - (a.k.s + a.p.prio)).forEach(({ p, k }) => {
         const dono = usados.get(k.x.id);
@@ -1287,7 +1293,7 @@ const IMP = (() => {
     if (a === 'TRADE APOIO') return 'TRADE CENTER APOIO';
     return String(ch.cliente || ch.aba).toUpperCase().replace(/\s+/g, ' ').trim();
   }
-  return { parse, propose, normI, score, flagsFromObs, emailsOf, candidatos, escolher, marcas, simCore };
+  return { ALIAS_COD, parse, propose, normI, score, flagsFromObs, emailsOf, candidatos, escolher, marcas, simCore };
 })();
 if (typeof module !== 'undefined') module.exports = IMP;
 
@@ -2203,8 +2209,8 @@ function conferenciaView(host) {
   $$('[data-uni]', host).forEach(b => b.onclick = async () => { const p = pares[+b.dataset.uni]; const m = modal({ title: 'Unificar contratos', size: 'sm', body: `<p>Qual contrato deve ser <b>mantido</b>? Todos os registros (checklists, financeiro, documentos) do outro serão transferidos e ele será arquivado.</p><label class="row"><input type="radio" name="keep" value="a" checked> ${esc(p.a.nome)}</label><label class="row"><input type="radio" name="keep" value="b"> ${esc(p.b.nome)}</label>`, foot: `<button class="btn" data-x>Cancelar</button><button class="btn d" id="unok">Unificar</button>` }); $('#unok', m.el).onclick = async () => { const keep = $('input[name=keep]:checked', m.el).value === 'a' ? p.a : p.b, drop = keep === p.a ? p.b : p.a; await unificar(keep, drop); m.close(); render(); }; });
   $$('[data-atrok]', host).forEach(b => b.onclick = async () => { const c = ct(b.dataset.atrok), v = $(`[data-atr="${c.id}"]`, host).value; if (!v) return toast('Selecione a empresa.', 'warn'); c.empresaId = v; await save('contratos', c, { desc: 'Empresa atribuída na conferência: ' + c.nome }); S.prestacoes.filter(p => p.contratoId === c.id).forEach(p => p.empresaId = v); await saveMany('prestacoes', S.prestacoes.filter(p => p.contratoId === c.id)); toast('Empresa atribuída.', 'ok'); render(); });
 }
-async function unificar(keep, drop) {
-  for (const st of ['prestacoes', 'controle', 'receber', 'pagar', 'notas', 'beneficios', 'folha', 'fgts', 'rescisoes', 'planos', 'documentos']) {
+async function unificar(keep, drop, silent) {
+  for (const st of ['prestacoes', 'controle', 'receber', 'pagar', 'notas', 'beneficios', 'folha', 'fgts', 'rescisoes', 'planos', 'documentos', 'medicoes']) {
     const arr = S[st].filter(r => r.contratoId === drop.id);
     for (const r of arr) {
       if (st === 'prestacoes' || st === 'controle') { const nid = keep.id + '|' + r.comp; if (S[st].some(x => x.id === nid)) { r.obs = (r.obs || '') + ' [unificado de ' + drop.nome + ']'; await DB.del(st, r.id); S[st] = S[st].filter(x => x !== r); r.id = nid + '|' + drop.id.slice(0, 4); } else { await DB.del(st, r.id); S[st] = S[st].filter(x => x !== r); r.id = nid; } }
@@ -2212,7 +2218,17 @@ async function unificar(keep, drop) {
     }
   }
   drop.arquivado = true; drop.obs = (drop.obs || '') + `\nUnificado em ${keep.nome} em ${fmtDate(today())}.`; await save('contratos', drop, { desc: 'Unificação: ' + drop.nome + ' → ' + keep.nome });
-  toast('Contratos unificados.', 'ok');
+  if (!silent) toast('Contratos unificados.', 'ok');
+}
+/* Contratos do controle geral (Planilha1) confirmados pelo usuário: TRADE CENTER CORIN = CT-025, TRADE CENTER = CT-026 */
+async function corrigirAliasContratos() {
+  let n = 0;
+  for (const [nome, cod] of [['TRADE CENTER CORIN', 'CT-025'], ['TRADE CENTER', 'CT-026']]) {
+    const keep = S.contratos.find(c => !c.arquivado && c.codigo && IMP.normI(c.codigo) === IMP.normI(cod));
+    const drop = S.contratos.find(c => !c.arquivado && !c.codigo && c !== keep && IMP.normI(c.nome) === nome);
+    if (keep && drop) { await unificar(keep, drop, true); n++; }
+  }
+  return n;
 }
 
 /* ---------- Prestação de contas ---------- */
@@ -2904,7 +2920,7 @@ async function aplicarImportacao(res, props, opts) {
     let c = finais[r.key];
     if (!c) {
       if (r.destino && r.destino.startsWith('EX:')) { c = ct(r.destino.slice(3)); atual++; }
-      if (!c) { c = { id: uid(), nome: r.nome, status: 'Ativo', empresaId: r.empresaId || '', checklist: novoTemplate(), origem: { arquivo: res.arquivo, abas: [], importId }, sugestaoEmpresa: r.sugestaoEmpresa || null, criadoEm: now }; novos++; }
+      if (!c) { c = { id: uid(), nome: r.nome, status: 'Ativo', empresaId: r.empresaId || '', checklist: novoTemplate(), origem: { arquivo: res.arquivo, abas: [], importId }, sugestaoEmpresa: r.sugestaoEmpresa || null, criadoEm: now }; const cod = IMP.ALIAS_COD[IMP.normI(r.checklist ? r.checklist.aba : r.nome)]; if (cod && !S.contratos.some(x => x.codigo === cod)) c.codigo = cod; novos++; }
       finais[r.key] = c;
     }
     if (p.empresaId && !c.empresaId) c.empresaId = p.empresaId;
@@ -3137,6 +3153,7 @@ async function init() {
   try { await DB.open(); }
   catch (e) { console.warn('IndexedDB indisponível, usando memória temporária:', e.message); DB.useMemory(); }
   try { await loadAll(); } catch (e) { console.error(e); DB.useMemory(); for (const s of STORES) S[s] = []; await loadAll(); }
+  try { await corrigirAliasContratos(); } catch (e) { console.warn('Correção de contratos:', e); }
   if (DB.mem) { const bn = $('#memBanner'); bn.style.display = ''; }
   if (UI.empresa && !emp(UI.empresa)) UI.empresa = '';
   const miss = ['Chart', 'XLSX', 'jspdf', 'PDFLib', 'lucide', 'JSZip'].filter(n => !libOk(n));

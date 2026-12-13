@@ -244,7 +244,7 @@ async function aplicarImportacao(res, props, opts) {
     let c = finais[r.key];
     if (!c) {
       if (r.destino && r.destino.startsWith('EX:')) { c = ct(r.destino.slice(3)); atual++; }
-      if (!c) { c = { id: uid(), nome: r.nome, status: 'Ativo', empresaId: r.empresaId || '', checklist: novoTemplate(), origem: { arquivo: res.arquivo, abas: [], importId }, sugestaoEmpresa: r.sugestaoEmpresa || null, criadoEm: now }; novos++; }
+      if (!c) { c = { id: uid(), nome: r.nome, status: 'Ativo', empresaId: r.empresaId || '', checklist: novoTemplate(), origem: { arquivo: res.arquivo, abas: [], importId }, sugestaoEmpresa: r.sugestaoEmpresa || null, criadoEm: now }; const cod = IMP.ALIAS_COD[IMP.normI(r.checklist ? r.checklist.aba : r.nome)]; if (cod && !S.contratos.some(x => x.codigo === cod)) c.codigo = cod; novos++; }
       finais[r.key] = c;
     }
     if (p.empresaId && !c.empresaId) c.empresaId = p.empresaId;
