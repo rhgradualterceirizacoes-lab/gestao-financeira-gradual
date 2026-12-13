@@ -1403,9 +1403,23 @@ function propostaContratosFin(res) {
   props.forEach(p => { if (cont[IMP.normI(p.nomeCurto)] > 1 && p.c.empresa) p.nomeCurto = p.nomeCurto + ' — ' + p.c.empresa.toUpperCase(); });
   return props;
 }
+/* Lançamentos de importações anteriores desta planilha que não existem mais nela (linha corrigida, trocada ou apagada) */
+function obsoletosFin(res) {
+  const keys = new Set(res.lancamentos.map(l => l.key));
+  const daPlanilha = r => r.importKey && r.origem && /^Lançamentos linha/.test(r.origem.ref || '') && !keys.has(r.importKey);
+  const manual = r => (r.pagamentos || []).some(x => x.obs !== 'Importado da planilha');
+  const out = { pagar: [], receber: [], notas: [], mantidos: [] };
+  S.pagar.filter(daPlanilha).forEach(r => (manual(r) ? out.mantidos : out.pagar).push(r));
+  S.receber.filter(daPlanilha).forEach(r => (manual(r) ? out.mantidos : out.receber).push(r));
+  const recMant = new Set(out.mantidos.map(r => r.notaId).filter(Boolean));
+  S.notas.filter(daPlanilha).forEach(n => { if (!recMant.has(n.id)) out.notas.push(n); });
+  out.total = out.pagar.length + out.receber.length;
+  return out;
+}
 function importFinPreview(res) {
   const props = propostaContratosFin(res);
-  const opts = { lanc: true, med: true, exemplo: true, cad: true };
+  const opts = { lanc: true, med: true, exemplo: true, cad: true, limpar: true };
+  const obs = obsoletosFin(res);
   let tab = 'res';
   const tot = t => sum(res.lancamentos.filter(l => l.tipo === t), 'bruto');
   const comps = [...new Set(res.lancamentos.map(l => l.comp))].sort();
@@ -1419,11 +1433,11 @@ function importFinPreview(res) {
     if (tab === 'med') h += `<div class="tw" style="max-height:56vh"><table class="t"><thead><tr><th>Competência</th><th>Contrato</th><th>Empresa</th><th class="num">Base</th><th class="num">Extras</th><th class="num">Glosas</th><th class="num">Medido</th><th>Status</th></tr></thead><tbody>${res.medicoes.map(m => `<tr><td>${fmtComp(m.comp)}</td><td>${esc(m.contrato)}${m.exemplo ? ' <span class="tag warn">EXEMPLO</span>' : ''}</td><td class="small">${esc(m.empresa)}</td><td class="num">${fmtBRL(m.base)}</td><td class="num">${fmtBRL(m.extras)}</td><td class="num">${fmtBRL(m.glosas)}</td><td class="num"><b>${fmtBRL(m.medido)}</b></td><td>${tag(m.status)}</td></tr>`).join('')}</tbody></table></div>`;
     if (tab === 'cad') h += `<div class="grid g2"><div class="card"><b>Empresas</b>${res.empresas.map(e => `<div class="small">${esc(e.nome)} · ${esc(e.cnpj)} → ${esc((empresaPorNome(e.nome) || {}).razaoSocial || 'será criada')}</div>`).join('')}<b style="display:block;margin-top:10px">Contas bancárias</b><div class="small">${res.contas.map(esc).join(' · ')}</div><b style="display:block;margin-top:10px">Formas de pagamento</b><div class="small">${res.formas.map(esc).join(' · ')}</div><b style="display:block;margin-top:10px">Tipos de receita</b><div class="small">${res.tiposReceita.map(esc).join(' · ')}</div></div><div class="card"><b>Tipos de despesa (${res.tiposDespesa.length}) e grupo da DRE</b><div class="small" style="max-height:260px;overflow:auto">${res.tiposDespesa.map(t => `${esc(t.nome)} → <i>${esc(t.grupo || 'sem grupo')}</i>`).join('<br>')}</div><b style="display:block;margin-top:10px">Fornecedores e centros de custo (${res.fornecedores.length})</b><div class="small" style="max-height:160px;overflow:auto">${res.fornecedores.map(f => esc(f.chave) + (f.cliente ? ' — ' + esc(f.cliente) : '')).join('<br>')}</div></div></div>`;
     if (tab === 'inc') h += `<div class="tw" style="max-height:56vh"><table class="t"><thead><tr><th>Tipo</th><th>Origem</th><th>Referência</th><th>Detalhe</th></tr></thead><tbody>${res.issues.map(i => `<tr><td>${esc(i.tipo)}</td><td class="small">${esc(i.aba)}</td><td class="small">${esc(i.ref)}</td><td class="small">${esc(i.detalhe)}</td></tr>`).join('') || '<tr><td colspan="4">Nenhuma.</td></tr>'}</tbody></table></div><button class="btn sm" id="fincx" style="margin-top:8px">${icon('download')} Baixar relatório</button>`;
-    h += `<div class="card" style="margin-top:12px;background:var(--card-2)"><b>Opções</b><label class="row"><input type="checkbox" id="fo1" ${opts.lanc ? 'checked' : ''}> Importar lançamentos (receitas → Notas Fiscais e Contas a Receber; despesas → Contas a Pagar)</label><label class="row"><input type="checkbox" id="fo2" ${opts.med ? 'checked' : ''}> Importar medições</label><label class="row"><input type="checkbox" id="fo3" ${opts.exemplo ? 'checked' : ''}> Incluir linhas marcadas como EXEMPLO</label><label class="row"><input type="checkbox" id="fo4" ${opts.cad ? 'checked' : ''}> Atualizar cadastros (CNPJ das empresas, contas bancárias, tipos de despesa, fornecedores)</label><p class="small muted" style="margin:6px 0 0">Reimportar uma versão atualizada da planilha não duplica lançamentos: registros já importados são atualizados (pagamentos, datas e valores).</p></div>`;
+    h += `<div class="card" style="margin-top:12px;background:var(--card-2)"><b>Opções</b><label class="row"><input type="checkbox" id="fo1" ${opts.lanc ? 'checked' : ''}> Importar lançamentos (receitas → Notas Fiscais e Contas a Receber; despesas → Contas a Pagar)</label><label class="row"><input type="checkbox" id="fo2" ${opts.med ? 'checked' : ''}> Importar medições</label><label class="row"><input type="checkbox" id="fo3" ${opts.exemplo ? 'checked' : ''}> Incluir linhas marcadas como EXEMPLO</label>${obs.total ? `<label class="row"><input type="checkbox" id="fo5" ${opts.limpar ? 'checked' : ''}> <span><b>Substituir os ${obs.total} lançamento(s) de importações anteriores que não estão mais nesta planilha</b> (${obs.pagar.length} a pagar, ${obs.receber.length} a receber; linhas corrigidas ou apagadas na planilha). Sem isso, a linha antiga e a corrigida ficam somadas.${obs.mantidos.length ? ` ${obs.mantidos.length} com pagamento lançado manualmente no sistema serão mantidos.` : ''}</span></label>` : ''}<label class="row"><input type="checkbox" id="fo4" ${opts.cad ? 'checked' : ''}> Atualizar cadastros (CNPJ das empresas, contas bancárias, tipos de despesa, fornecedores)</label><p class="small muted" style="margin:6px 0 0">Reimportar uma versão atualizada da planilha não duplica lançamentos: registros já importados são atualizados (pagamentos, datas e valores).</p></div>`;
     return h;
   };
   const m = modal({ title: 'Prévia da importação — Controle Financeiro', size: 'lg', ic: 'file-search', body: body(), foot: `<button class="btn" data-x>Cancelar</button><button class="btn p" id="fimok">${icon('check')} Confirmar importação</button>` });
-  const readOpts = () => { const a = $('#fo1', m.el); if (!a) return; opts.lanc = a.checked; opts.med = $('#fo2', m.el).checked; opts.exemplo = $('#fo3', m.el).checked; opts.cad = $('#fo4', m.el).checked; };
+  const readOpts = () => { const a = $('#fo1', m.el); if (!a) return; opts.lanc = a.checked; opts.med = $('#fo2', m.el).checked; opts.exemplo = $('#fo3', m.el).checked; opts.cad = $('#fo4', m.el).checked; const l5 = $('#fo5', m.el); if (l5) opts.limpar = l5.checked; };
   const bind = () => {
     $$('[data-ft]', m.el).forEach(b => b.onclick = () => { readOpts(); tab = b.dataset.ft; m.body.innerHTML = body(); refreshIcons(m.el); bind(); });
     $$('[data-fi]', m.el).forEach(x => x.onchange = () => props[+x.dataset.fi].incluir = x.checked);
@@ -1491,6 +1505,17 @@ async function aplicarImportFin(res, props, opts) {
       }
     }
     if (N.length) await saveMany('notas', N); if (R.length) await saveMany('receber', R); if (P.length) await saveMany('pagar', P);
+    var rem = 0;
+    if (opts.limpar) {
+      const ob = obsoletosFin(res);
+      for (const [st, arr] of [['pagar', ob.pagar], ['receber', ob.receber], ['notas', ob.notas]]) {
+        if (!arr.length) continue; const ids = new Set(arr.map(r => r.id));
+        for (const r of arr) await DB.del(st, r.id);
+        S[st] = S[st].filter(r => !ids.has(r.id));
+      }
+      rem = ob.total;
+      if (rem) await audit('Exclusão', 'importacao', importId, `Substituídos ${rem} lançamento(s) de importações anteriores que não estão mais na planilha (${ob.pagar.length} a pagar, ${ob.receber.length} a receber)`);
+    }
     var fg = await sincronizarFGTS();
     await audit('Lote', 'importacao', importId, `Lançamentos importados: ${nr} a receber, ${nn} notas, ${np} a pagar, ${up} atualizados`);
   }
@@ -1506,7 +1531,7 @@ async function aplicarImportFin(res, props, opts) {
     }
     if (arr.length) await saveMany('medicoes', arr, `Medições importadas: ${arr.length}`);
   }
-  const resumo = `${ctNovo} contrato(s) criado(s), ${ctAtual} atualizado(s); ${nn} nota(s) fiscal(is), ${nr} título(s) a receber, ${np} conta(s) a pagar${up ? `, ${up} lançamento(s) atualizado(s)` : ''}; ${nm} medição(ões)${typeof fg !== 'undefined' && fg ? `; FGTS: ${fg.competencias} competência(s) por contrato` : ''}.`;
+  const resumo = `${ctNovo} contrato(s) criado(s), ${ctAtual} atualizado(s); ${nn} nota(s) fiscal(is), ${nr} título(s) a receber, ${np} conta(s) a pagar${up ? `, ${up} lançamento(s) atualizado(s)` : ''}; ${nm} medição(ões)${typeof rem !== 'undefined' && rem ? `; ${rem} lançamento(s) antigo(s) substituído(s)` : ''}${typeof fg !== 'undefined' && fg ? `; FGTS: ${fg.competencias} competência(s) por contrato` : ''}.`;
   await save('importacoes', { id: importId, ts: now, arquivo: res.arquivo, resumo, issues: res.issues }, { desc: 'Importação financeira: ' + resumo });
   return 'Importação concluída: ' + resumo + (res.issues.length ? ` ${res.issues.length} observação(ões) no relatório de inconsistências.` : '');
 }
@@ -2468,6 +2493,14 @@ V.fgts = host => {
   const b = $('#fgb', host);
   sincronizarFGTS().then(r => { if (UI.route !== 'fgts') return; F.sync = r; if (tab === 'lista') return crudView('fgtsLista', b); fgtsMatriz(b); refreshIcons(host); }).catch(e => { console.error(e); b.innerHTML = '<div class="empty">Falha ao atualizar o FGTS.</div>'; });
 };
+function fgtsComposicao(f, ps, refresh) {
+  const linhas = () => ps.map(p => { const c = CALC.pag(p); return `<tr><td>${esc(empNome(p.empresaId) || '—')}</td><td>${esc(p.categoria)}<div class="small muted">${esc(p.descricao || '')}</div></td><td class="small">${esc((p.origem && p.origem.ref) || 'Lançado no sistema')}${p.obs && /ajustado pela empresa/.test(p.obs) ? '<div class="muted">contrato ajustado pela empresa</div>' : ''}</td><td>${fmtDate(p.vencimento)}</td><td class="num">${fmtBRL(c.valor)}</td><td><span class="tag ${stClass(c.st)}">${esc(c.st)}</span></td><td class="act">${can('excluir') ? `<button class="btn sm" data-fpx="${p.id}" title="Excluir lançamento">${icon('trash-2')}</button>` : ''}</td></tr>`; }).join('');
+  const m = modal({ title: `FGTS ${String(f.mes).padStart(2, '0')}/${f.ano} — ${ctNome(f.contratoId)}`, size: 'lg', ic: 'landmark', body: `<p class="small muted" style="margin-top:0">Lançamentos de Contas a Pagar que formam este valor. Se algum estiver repetido (por exemplo, linha antiga e linha corrigida da planilha), exclua o que sobra ou reimporte a planilha atualizada marcando a opção de substituir.</p><div class="tw"><table class="t"><thead><tr><th>Empresa</th><th>Categoria / descrição</th><th>Origem</th><th>Vencimento</th><th class="num">Valor</th><th>Situação</th><th></th></tr></thead><tbody id="fpb">${linhas()}</tbody><tfoot><tr><td colspan="4"><b>Total</b></td><td class="num"><b id="fpt">${fmtBRL(sum(ps, p => CALC.pag(p).valor))}</b></td><td colspan="2"></td></tr></tfoot></table></div>`, foot: `<button class="btn" data-x>Fechar</button><button class="btn" id="fpopen">${icon('external-link')} Abrir Contas a Pagar</button><button class="btn p" id="fpctl">${icon('file-check')} Relatório, guia e comprovante</button>` });
+  const bind = () => { refreshIcons(m.el); $$('[data-fpx]', m.el).forEach(x => x.onclick = async () => { const p = S.pagar.find(y => y.id === x.dataset.fpx); if (!p || !await confirmDlg(`Excluir o lançamento ${p.categoria} de ${fmtBRL(CALC.pag(p).valor)} (${(p.origem && p.origem.ref) || 'sistema'})?`, { danger: true, ok: 'Excluir' })) return; await removeRec('pagar', p.id); ps = ps.filter(y => y.id !== p.id); await sincronizarFGTS(); $('#fpb', m.el).innerHTML = linhas(); $('#fpt', m.el).textContent = fmtBRL(sum(ps, y => CALC.pag(y).valor)); bind(); refresh(); if (!ps.length) m.close(); }); };
+  bind();
+  $('#fpopen', m.el).onclick = () => { m.close(); go('pagar'); };
+  $('#fpctl', m.el).onclick = () => { m.close(); editRec('fgtsLista', S.fgts.find(x => x.id === f.id) || f); };
+}
 function fgtsMatriz(b) {
   const F = UI.f.fgts; const anos = [...new Set(S.fgts.map(f => +f.ano || 0))].sort();
   if (F.ano === undefined) F.ano = anos.includes(new Date().getFullYear()) || !anos.length ? new Date().getFullYear() : anos.filter(Boolean).pop() || 0;
@@ -2485,7 +2518,7 @@ function fgtsMatriz(b) {
   refreshIcons(b);
   $('#fga', b).onchange = e => { F.ano = +e.target.value; fgtsMatriz(b); };
   $('#fgsync', b).onclick = async () => { const r = await sincronizarFGTS(); F.sync = r; toast(`FGTS atualizado: ${r.competencias} competência(s) por contrato lidas de Contas a Pagar${r.atualizados ? `, ${r.atualizados} alterada(s)` : ''}.`, 'ok'); fgtsMatriz(b); };
-  $$('[data-fc]', b).forEach(x => x.onclick = () => { const [cid, m] = x.dataset.fc.split('|'); const f = cell(ct(cid), +m); editRec('fgtsLista', f || { contratoId: cid, empresaId: ct(cid).empresaId, mes: +m, ano: +F.ano || null, status: 'Não iniciado' }); });
+  $$('[data-fc]', b).forEach(x => x.onclick = () => { const [cid, m] = x.dataset.fc.split('|'); const f = cell(ct(cid), +m); const novo = { contratoId: cid, empresaId: ct(cid).empresaId, mes: +m, ano: +F.ano || null, status: 'Não iniciado' }; const ps = f ? S.pagar.filter(p => (f.pagarIds || []).includes(p.id)) : []; if (!ps.length) return editRec('fgtsLista', f || novo); fgtsComposicao(f, ps, () => fgtsMatriz(b)); });
   const cf = $('#fgconf', b); if (cf) cf.onclick = async () => { const a = await promptDlg('Informe o ano a atribuir aos registros de FGTS importados sem ano:', { multiline: false, def: String(new Date().getFullYear()) }); if (!a || !/^\d{4}$/.test(a)) return; const arr = S.fgts.filter(f => !f.ano); if (!await confirmDlg(`Atribuir o ano ${a} a ${arr.length} registro(s)?`)) return; arr.forEach(f => { f.ano = +a; f.comp = a + '-' + pad(f.mes); }); await saveMany('fgts', arr, `Ano ${a} confirmado para ${arr.length} registros de FGTS`); F.ano = +a; fgtsMatriz(b); };
   bindExport(b, () => ({ title: 'FGTS — matriz anual ' + (+F.ano || 'ano não informado'), periodo: +F.ano ? String(F.ano) : 'Ano não informado', cols: [{ l: 'Posto', v: c => c.nome }, { l: 'Código', v: c => c.codigo || '' }, { l: 'Empresa', v: c => empNome(c.empresaId) }].concat(MES3.map((m, i) => ({ l: m, money: true, v: c => { const f = cell(c, i + 1); return f ? round2(tot(f)) : ''; } }))).concat([{ l: 'Total', money: true, v: c => round2(sum(doAno.filter(f => f.contratoId === c.id), tot)) }]), rows: cts }));
 }
