@@ -254,6 +254,20 @@ function editRegras(c) {
 
 /* ---------- FGTS a partir de Contas a Pagar (categorias FGTS e FGTS Rescisório) ---------- */
 const ehFGTS = p => /^FGTS/i.test(p.categoria || '') && !/EMPR[EÉ]STIMO/i.test(p.descricao || '') && p.status !== 'Cancelado';
+/* Contratos do mesmo posto divididos por empresa (confirmado pelo usuário): no FGTS vale a empresa do lançamento */
+const PARES_EMPRESA = [['CT-025', 'CT-026']];
+function contratoFGTSPorEmpresa(cid, empresaId, categoria) {
+  if (!cid || !empresaId || !/^FGTS/i.test(categoria || '')) return cid;
+  const c = ct(cid); if (!c || !c.codigo || c.empresaId === empresaId) return cid;
+  const par = PARES_EMPRESA.find(pp => pp.includes(c.codigo)); if (!par) return cid;
+  const outro = S.contratos.find(x => !x.arquivado && par.includes(x.codigo) && x.codigo !== c.codigo && x.empresaId === empresaId);
+  return outro ? outro.id : cid;
+}
+async function corrigirFGTSPorEmpresa() {
+  const mov = S.pagar.filter(p => { const n = contratoFGTSPorEmpresa(p.contratoId, p.empresaId, p.categoria); if (n !== p.contratoId) { p.obs = [p.obs, 'Contrato ajustado pela empresa do lançamento (era ' + ((ct(p.contratoId) || {}).codigo || '') + ')'].filter(Boolean).join(' · '); p.contratoId = n; return true; } return false; });
+  if (mov.length) { await saveMany('pagar', mov, `FGTS do Trade Center ajustado pela empresa do lançamento: ${mov.length} lançamento(s)`); await sincronizarFGTS(); }
+  return mov.length;
+}
 async function sincronizarFGTS() {
   const grupos = {}; let semVinculo = 0;
   S.pagar.filter(ehFGTS).forEach(p => { if (!p.contratoId || !/^\d{4}-\d{2}$/.test(p.comp || '')) { semVinculo++; return; } const k = p.contratoId + '|' + p.comp; (grupos[k] = grupos[k] || []).push(p); });
@@ -269,6 +283,12 @@ async function sincronizarFGTS() {
     const antes = f ? JSON.stringify([f.valor, f.valorRescisorio, f.vencimento, f.dataPagamento, f.status, (f.pagarIds || []).join()]) : '';
     if (!f) f = { id: 'fg-' + cid + '-' + comp, contratoId: cid, empresaId: (ct(cid) || {}).empresaId || ps[0].empresaId || '', ano, mes, comp, relatorio: false, guia: false, comprovante: false, obs: '' };
     if (antes !== JSON.stringify([novo.valor, novo.valorRescisorio, novo.vencimento, novo.dataPagamento, novo.status, novo.pagarIds.join()])) { Object.assign(f, novo, { comp }); upd.push(f); }
+  }
+  // competências que vieram de Contas a Pagar e não têm mais lançamento
+  const orf = S.fgts.filter(f => f.fonte === 'Contas a Pagar' && !grupos[f.contratoId + '|' + f.comp]);
+  for (const f of orf) {
+    if (!f.relatorio && !f.guia && !f.comprovante && !f.obs) { await removeRec('fgts', f.id, 'FGTS sem lançamento em Contas a Pagar: ' + ctNome(f.contratoId) + ' ' + fmtComp(f.comp)); continue; }
+    Object.assign(f, { valor: null, valorRescisorio: null, vencimento: '', dataPagamento: '', status: 'Pendente', pagarIds: [], fonte: '' }); upd.push(f);
   }
   if (upd.length) await saveMany('fgts', upd, `FGTS atualizado a partir de Contas a Pagar: ${upd.length} competência(s)`);
   return { atualizados: upd.length, competencias: Object.keys(grupos).length, semVinculo };

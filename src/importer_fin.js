@@ -174,7 +174,8 @@ async function aplicarImportFin(res, props, opts) {
     const recIdx = new Map(S.receber.filter(r => r.importKey).map(r => [r.importKey, r])), pagIdx = new Map(S.pagar.filter(r => r.importKey).map(r => [r.importKey, r])), nfIdx = new Map(S.notas.filter(r => r.importKey).map(r => [r.importKey, r]));
     const R = [], P = [], N = [];
     for (const l of res.lancamentos) {
-      const cid = ctId(l.contrato); const eid = empId(l.empresa) || (ct(cid) || {}).empresaId || '';
+      let cid = ctId(l.contrato); const eid = empId(l.empresa) || (ct(cid) || {}).empresaId || '';
+      if (l.tipo !== 'Receita') cid = contratoFGTSPorEmpresa(cid, empId(l.empresa), l.categoria);
       if (cid && empId(l.empresa) && (ct(cid) || {}).empresaId && empId(l.empresa) !== ct(cid).empresaId && !(/CORIN/i.test(l.empresa) && /CORIN/i.test(empNome(ct(cid).empresaId)))) res.issues.push({ tipo: 'Empresa diferente da do contrato', aba: 'Lançamentos', ref: 'linha ' + l.linha, detalhe: `${l.contrato} é da ${empNome(ct(cid).empresaId)}, mas o lançamento (${l.categoria} ${fmtComp(l.comp)}, ${fmtBRL(l.bruto)}) está como ${l.empresa}. Confira se o código do contrato está certo.` });
       const venc = l.vencimento || (l.comp ? l.comp + '-01' : '');
       const pg = l.pagamento ? [{ id: uid(), data: l.pagamento, valor: l.tipo === 'Receita' ? l.liquido : l.bruto, forma: l.forma, contaId: contaId(l.conta), obs: 'Importado da planilha', ts: now }] : [];

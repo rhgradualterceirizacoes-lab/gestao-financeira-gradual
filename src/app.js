@@ -123,6 +123,7 @@ async function init() {
   catch (e) { console.warn('IndexedDB indisponível, usando memória temporária:', e.message); DB.useMemory(); }
   try { await loadAll(); } catch (e) { console.error(e); DB.useMemory(); for (const s of STORES) S[s] = []; await loadAll(); }
   try { await corrigirAliasContratos(); } catch (e) { console.warn('Correção de contratos:', e); }
+  try { await corrigirFGTSPorEmpresa(); } catch (e) { console.warn('Correção FGTS:', e); }
   if (DB.mem) { const bn = $('#memBanner'); bn.style.display = ''; }
   if (UI.empresa && !emp(UI.empresa)) UI.empresa = '';
   const miss = ['Chart', 'XLSX', 'jspdf', 'PDFLib', 'lucide', 'JSZip'].filter(n => !libOk(n));
