@@ -175,7 +175,7 @@ async function aplicarImportFin(res, props, opts) {
     const R = [], P = [], N = [];
     for (const l of res.lancamentos) {
       const cid = ctId(l.contrato); const eid = empId(l.empresa) || (ct(cid) || {}).empresaId || '';
-      if (cid && empId(l.empresa) && (ct(cid) || {}).empresaId && empId(l.empresa) !== ct(cid).empresaId) res.issues.push({ tipo: 'Empresa diferente da do contrato', aba: 'Lançamentos', ref: 'linha ' + l.linha, detalhe: `${l.contrato} é da ${empNome(ct(cid).empresaId)}, mas o lançamento (${l.categoria} ${fmtComp(l.comp)}, ${fmtBRL(l.bruto)}) está como ${l.empresa}. Confira se o código do contrato está certo.` });
+      if (cid && empId(l.empresa) && (ct(cid) || {}).empresaId && empId(l.empresa) !== ct(cid).empresaId && !(/CORIN/i.test(l.empresa) && /CORIN/i.test(empNome(ct(cid).empresaId)))) res.issues.push({ tipo: 'Empresa diferente da do contrato', aba: 'Lançamentos', ref: 'linha ' + l.linha, detalhe: `${l.contrato} é da ${empNome(ct(cid).empresaId)}, mas o lançamento (${l.categoria} ${fmtComp(l.comp)}, ${fmtBRL(l.bruto)}) está como ${l.empresa}. Confira se o código do contrato está certo.` });
       const venc = l.vencimento || (l.comp ? l.comp + '-01' : '');
       const pg = l.pagamento ? [{ id: uid(), data: l.pagamento, valor: l.tipo === 'Receita' ? l.liquido : l.bruto, forma: l.forma, contaId: contaId(l.conta), obs: 'Importado da planilha', ts: now }] : [];
       const origem = { arquivo: res.arquivo, ref: 'Lançamentos linha ' + l.linha, importId };
