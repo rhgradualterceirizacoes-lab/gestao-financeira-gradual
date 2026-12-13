@@ -154,13 +154,15 @@ tr.na td.act,tr.na td:first-child{opacity:1}
 .kv{display:grid;grid-template-columns:160px 1fr;gap:4px 12px;font-size:12.5px}.kv dt{color:var(--text-2)}.kv dd{margin:0}
 .formula{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;background:var(--card-2);border:1px solid var(--line);border-radius:6px;padding:4px 8px;display:inline-block}
 .emp-logo{width:56px;height:56px;border-radius:12px;background:var(--card-2);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;font-weight:700;color:#fff}
-.emp-logo img{width:100%;height:100%;object-fit:contain;background:#fff}
+.emp-logo img{width:100%;height:100%;object-fit:contain}
+.emp-logo.has-img{border:0}
+[data-theme=dark] .emp-logo.has-img img,[data-theme=dark] .lg-logos img{filter:brightness(0) invert(1)}
 #mobtog{display:none}
 .brand-imgs{display:none}
 #side .brand.has-logo{flex-direction:column;align-items:stretch;gap:6px}
 #side .brand.has-logo .logo,#side .brand.has-logo .brand-txt{display:none}
 #side .brand.has-logo .brand-imgs{display:flex;gap:6px;align-items:center;justify-content:center}
-.brand-imgs img{max-height:46px;max-width:100%;flex:1 1 0;min-width:0;object-fit:contain;background:#fff;border-radius:8px;padding:4px}
+.brand-imgs img{max-height:46px;max-width:100%;flex:1 1 0;min-width:0;object-fit:contain;filter:brightness(0) invert(1)}
 body.collapsed #side .brand.has-logo .logo{display:grid}
 .lg-logos{display:flex;gap:6px;align-items:center;justify-content:center;height:46px;width:100%}
 .lg-logos img{max-height:46px;max-width:100%;flex:1 1 0;min-width:0;object-fit:contain}
