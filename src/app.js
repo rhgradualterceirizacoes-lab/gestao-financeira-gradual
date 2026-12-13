@@ -4,6 +4,8 @@ const NAV = [
   ['Financeiro'], ['receber', 'Contas a Receber', 'hand-coins'], ['pagar', 'Contas a Pagar', 'receipt'], ['fluxo', 'Fluxo de Caixa', 'waves'], ['faturamento', 'Faturamento', 'receipt-text'], ['notas', 'Notas Fiscais', 'file-text'],
   ['Prestação de contas e pessoal'], ['prestacao', 'Prestação de Contas', 'clipboard-check'], ['beneficios', 'Benefícios', 'gift'], ['folha', 'Folha de Pagamento', 'wallet-cards'], ['fgts', 'FGTS', 'landmark'], ['dctf', 'DCTFWeb e INSS', 'scroll-text'], ['certidoes', 'Certidões', 'shield-check'], ['rescisoes', 'Rescisões Trabalhistas', 'user-minus'],
   ['Gestão'], ['documentos', 'Gestão de Documentos', 'folder-open'], ['calendario', 'Calendário de Obrigações', 'calendar-days'], ['dre', 'DRE Gerencial', 'calculator'], ['kpis', 'Indicadores de Desempenho', 'gauge'], ['relatorios', 'Relatórios', 'file-bar-chart'], ['planos', 'Plano de Ação', 'target'],
+  ['Estoque e Compras'], ['estoque', 'Estoque e Compras', 'package'],
+  ['Gestão de Exames'], ['exames', 'Gestão de Exames', 'stethoscope'],
   ['Sistema'], ['notificacoes', 'Central de Notificações', 'bell'], ['configuracoes', 'Configurações', 'settings'], ['backup', 'Backup e Segurança', 'database-backup']
 ];
 const TITLES = Object.fromEntries(NAV.filter(n => n.length > 1).map(n => [n[0], n[1]]));
@@ -16,16 +18,23 @@ const AREA_INFO = {
   'Financeiro': { ic: 'wallet', cor: '#0F5A61', desc: 'Contas a receber e a pagar, fluxo de caixa, faturamento, medições e notas fiscais.' },
   'Prestação de contas e pessoal': { ic: 'clipboard-check', cor: '#1D4C86', desc: 'Checklists por contrato, benefícios, folha, FGTS, DCTFWeb, certidões e rescisões.' },
   'Gestão': { ic: 'briefcase', cor: '#2C8790', desc: 'Documentos, calendário de obrigações, DRE, indicadores, relatórios e plano de ação.' },
+  'Estoque e Compras': { ic: 'package', cor: '#3E6FA8', desc: 'Controle de estoque, materiais, pedidos e compras.' },
+  'Gestão de Exames': { ic: 'stethoscope', cor: '#2E7D6B', desc: 'Controle de exames ocupacionais dos colaboradores.' },
   'Sistema': { ic: 'settings', cor: '#5B6670', desc: 'Notificações, configurações, usuários e acesso, importação e backup.' }
 };
 const areaDe = r => (AREAS.find(g => g.mods.some(m => m[0] === r)) || (r === 'importacao' ? AREAS.find(g => g.nome === 'Sistema') : null) || {}).nome || '';
 UI.area = '';
+function emPreparacao(host, titulo, texto) { host.innerHTML = `<div class="card" style="max-width:760px"><h3>${icon('hammer')} ${esc(titulo)} — em preparação</h3><p>${texto}</p><button class="btn" data-go="inicio">${icon('arrow-left')} Voltar ao início</button></div>`; refreshIcons(host); }
+V.estoque = host => emPreparacao(host, 'Estoque e Compras', 'Este módulo será montado a partir da planilha de estoque e compras: itens, saldos, entradas e saídas por posto/contrato, pedidos e compras.');
+V.exames = host => emPreparacao(host, 'Gestão de Exames', 'Este módulo será montado em seguida: controle de exames ocupacionais (admissional, periódico, demissional, retorno e mudança de função), vencimentos e alertas.');
 V.inicio = host => {
   const resumo = {
     'Visão geral': () => `${S.contratos.filter(c => !c.arquivado && (c.status || 'Ativo') === 'Ativo' && empOk(c.empresaId)).length} contrato(s) ativo(s)`,
     'Financeiro': () => { const n = S.receber.filter(r => matchEmp(r) && CALC.rec(r).st === 'Em atraso').length, m = S.pagar.filter(p => matchEmp(p) && CALC.pag(p).st === 'Vencido').length; return n || m ? `<span style="color:var(--err)">${n} a receber em atraso · ${m} conta(s) vencida(s)</span>` : 'Nenhum título em atraso'; },
     'Prestação de contas e pessoal': () => { const n = S.prestacoes.filter(p => matchEmp(p) && CALC.prest(p).cor === 'err').length; return n ? `<span style="color:var(--err)">${n} prestação(ões) atrasada(s)</span>` : 'Nenhuma prestação atrasada'; },
     'Gestão': () => `${S.planos.filter(p => matchEmp(p) && !['Concluído', 'Cancelado'].includes(p.status)).length} plano(s) de ação aberto(s)`,
+    'Estoque e Compras': () => '<span class="muted">Em preparação: aguardando a planilha de estoque e compras</span>',
+    'Gestão de Exames': () => '<span class="muted">Em preparação</span>',
     'Sistema': () => { const n = notificacoes().filter(x => !x.lida).length; return n ? `<span style="color:var(--err)">${n} notificação(ões) não lida(s)</span>` : 'Sem notificações pendentes'; }
   };
   const areas = AREAS.map(g => Object.assign({}, g, { mods: g.mods.filter(m => can(m[0])) })).filter(g => g.mods.length);
