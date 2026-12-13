@@ -47,6 +47,8 @@ function fieldHTML(f, v) {
     case 'date': inp = `<input id="${id}" name="${f.k}" type="date" value="${esc(val)}" ${ro}>`; break;
     case 'month': inp = `<input id="${id}" name="${f.k}" type="month" value="${esc(val === 'SEM' ? '' : val)}" ${ro}>`; break;
     case 'checkbox': inp = `<label class="row" style="min-height:34px"><input id="${id}" name="${f.k}" type="checkbox" ${val ? 'checked' : ''}> ${esc(f.cl || '')}</label>`; break;
+    case 'cpf': inp = `<input id="${id}" name="${f.k}" data-cpf placeholder="000.000.000-00" value="${esc(val)}" ${ro}>`; break;
+    case 'multi': { const cur = Array.isArray(val) ? val : []; const ops = (typeof f.opts === 'function' ? f.opts() : f.opts || []).map(o => typeof o === 'object' ? o : { v: o, l: o }); inp = `<div id="${id}" name="${f.k}" data-multi class="multi-box">${ops.map(o => `<label class="row small"><input type="checkbox" value="${esc(o.v)}" ${cur.includes(o.v) ? 'checked' : ''}> ${esc(o.l)}</label>`).join('') || '<span class="small muted">Nenhuma opção cadastrada.</span>'}</div>`; break; }
     case 'cnpj': inp = `<input id="${id}" name="${f.k}" data-cnpj placeholder="00.000.000/0000-00" value="${esc(val)}" ${ro}>`; break;
     case 'tel': inp = `<input id="${id}" name="${f.k}" data-tel value="${esc(val)}" ${ro}>`; break;
     case 'resp': inp = `<input id="${id}" name="${f.k}" list="dl_resp" value="${esc(val)}" ${ro}>`; break;
@@ -58,6 +60,7 @@ function fieldHTML(f, v) {
 function bindMasks(root) {
   $$('[data-money]', root).forEach(i => { i.addEventListener('blur', () => { const v = parseMoney(i.value); i.value = v === null ? '' : maskMoneyStr(v); }); i.addEventListener('input', () => { i.value = i.value.replace(/[^\d.,-]/g, ''); }); });
   $$('[data-cnpj]', root).forEach(i => i.addEventListener('input', () => { i.value = maskCNPJ(i.value); }));
+  $$('[data-cpf]', root).forEach(i => i.addEventListener('input', () => { i.value = maskCPF(i.value); }));
   $$('[data-tel]', root).forEach(i => i.addEventListener('input', () => { if (/^[\d()\s-]*$/.test(i.value)) i.value = maskPhone(i.value); }));
 }
 function readForm(root, fields) {
@@ -66,14 +69,16 @@ function readForm(root, fields) {
     const el = $('[name="' + f.k + '"]', root); if (!el) return;
     let v;
     if (f.t === 'checkbox') v = el.checked;
+    else if (f.t === 'multi') v = $$('input:checked', el).map(x => x.value);
     else if (f.t === 'money') v = parseMoney(el.value);
     else if (f.t === 'number' || f.t === 'pct') v = el.value === '' ? null : Number(el.value);
     else v = el.value.trim();
     o[f.k] = v;
     const box = el.closest('.f'); box && box.classList.remove('inv');
     let err = '';
-    if (f.req && (v === null || v === '' || v === undefined)) err = `"${f.l}" é obrigatório.`;
+    if (f.req && (v === null || v === '' || v === undefined || (Array.isArray(v) && !v.length))) err = `"${f.l}" é obrigatório.`;
     else if (f.t === 'email' && v && !String(v).split(/[;,]/).map(s => s.trim()).filter(Boolean).every(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) err = `"${f.l}": e-mail inválido.`;
+    else if (f.t === 'cpf' && v && !validCPF(v)) err = `"${f.l}": CPF inválido (dígitos verificadores).`;
     else if (f.t === 'cnpj' && v && !validCNPJ(v)) err = `"${f.l}": CNPJ inválido (dígitos verificadores).`;
     else if ((f.t === 'money' || f.t === 'number') && v !== null && f.min !== undefined && v < f.min) err = `"${f.l}" deve ser ≥ ${f.min}.`;
     else if (f.t === 'url' && v && !/^https?:\/\//i.test(v)) err = `"${f.l}": informe uma URL iniciando com http:// ou https://`;

@@ -243,7 +243,7 @@ function crudView(key, host, opt = {}) {
     renderTable($('#ck_tbl', host), { id: 'tb_' + key, rows, cols: M.cols, foot: M.foot, select: true, defSort: M.defSort,
       actions: r => (M.actions ? M.actions(r) : '') + `<button class="btn sm" data-act="__edit" title="Editar">${icon('pencil')}</button>${can('excluir') ? `<button class="btn sm d" data-act="__del" title="Excluir">${icon('trash-2')}</button>` : ''}`,
       onSel: sel => drawBatch(sel), bind: h => h.addEventListener('click', async e => { const b = e.target.closest('[data-act]'); if (!b) return; const id = b.closest('tr').dataset.id; const r = S[M.store].find(x => x.id === id); if (!r) return; const a = b.dataset.act;
-        if (a === '__edit') editRec(key, r); else if (a === '__del') { if (await confirmDlg('Excluir este registro? Esta ação não pode ser desfeita (os anexos permanecem na Central de Documentos).', { danger: true, ok: 'Excluir' })) { await removeRec(M.store, id); toast('Registro excluído.', 'ok'); render(); } } else M.onAct && M.onAct(a, r); }) });
+        if (a === '__edit') editRec(key, r); else if (a === '__del') { const uso = M.emUso && M.emUso(r); if (uso) return toast(uso, 'warn', 6000); if (await confirmDlg('Excluir este registro? Esta ação não pode ser desfeita (os anexos permanecem na Central de Documentos).', { danger: true, ok: 'Excluir' })) { await removeRec(M.store, id); toast('Registro excluído.', 'ok'); render(); } } else M.onAct && M.onAct(a, r); }) });
     drawBatch(TABLES['tb_' + key].sel);
   };
   const drawBatch = sel => {
@@ -278,6 +278,7 @@ function editRec(key, r) {
     after: m => { M.afterRender && M.afterRender(m, r); },
     onSave: async o => {
       if (!isNew && compFechada(o.comp || r.comp) && M.store !== 'contratos') { if (!await confirmDlg('A competência está encerrada. Salvar mesmo assim? A alteração será registrada no log.')) return false; }
+      if (M.validate) { const er = M.validate(o, r); if (er) { toast(er, 'err', 6000); return false; } }
       if (M.customSave) { await M.customSave(o, r); }
       else { M.beforeSave && M.beforeSave(o, r); await save(M.store, Object.assign(r, o)); }
       if (o.resp || o.quem || o.respInterno) addResp(o.resp || o.quem || o.respInterno);

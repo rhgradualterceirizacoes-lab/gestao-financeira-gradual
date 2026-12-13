@@ -1,6 +1,6 @@
 /* ===================== NÚCLEO: utilitários, banco local, estado ===================== */
 'use strict';
-const APP = { nome: 'GESTÃO FINANCEIRA 360°', sub: 'GRADUAL & CORIN', versao: '1.2.0', schema: 3 };
+const APP = { nome: 'GESTÃO FINANCEIRA 360°', sub: 'GRADUAL & CORIN', versao: '1.3.0', schema: 4 };
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const MES3 = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const $ = (s, r = document) => r.querySelector(s);
@@ -31,6 +31,9 @@ const compOf = d => d ? String(d).slice(0, 7) : '';
 const parseMoney = s => { if (typeof s === 'number') return s; if (!has(s)) return null; s = String(s).replace(/[R$\s]/g, ''); if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); const n = parseFloat(s); return isFinite(n) ? n : null; };
 const maskMoneyStr = v => has(v) ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
 const maskCNPJ = s => { const d = String(s || '').replace(/\D/g, '').slice(0, 14); return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2'); };
+const maskCPF = v => { v = String(v || '').replace(/\D/g, '').slice(0, 11); if (v.length > 9) return v.slice(0, 3) + '.' + v.slice(3, 6) + '.' + v.slice(6, 9) + '-' + v.slice(9); if (v.length > 6) return v.slice(0, 3) + '.' + v.slice(3, 6) + '.' + v.slice(6); if (v.length > 3) return v.slice(0, 3) + '.' + v.slice(3); return v; };
+const validCPF = c => { c = String(c || '').replace(/\D/g, ''); if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false; for (let t = 9; t < 11; t++) { let s = 0; for (let i = 0; i < t; i++) s += +c[i] * (t + 1 - i); if (+c[t] !== ((s * 10) % 11) % 10) return false; } return true; };
+const hideCPF = v => { v = String(v || '').replace(/\D/g, ''); return v.length === 11 ? '***.' + v.slice(3, 6) + '.' + v.slice(6, 9) + '-**' : (v ? '***' : ''); };
 const validCNPJ = c => { c = String(c || '').replace(/\D/g, ''); if (c.length !== 14 || /^(\d)\1+$/.test(c)) return false; const calc = n => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += c[i] * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; }; return calc(12) == c[12] && calc(13) == c[13]; };
 const maskPhone = s => { const d = String(s || '').replace(/\D/g, '').slice(0, 11); if (d.length <= 10) return d.replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{4})(\d)/, '$1-$2'); return d.replace(/^(\d{2})(\d)/, '($1) $2').replace(/(\d{5})(\d)/, '$1-$2'); };
 const icon = n => `<i data-lucide="${n}"></i>`;
@@ -62,7 +65,7 @@ const novoTemplate = () => CK_PADRAO.map(([code, desc]) => ({ code, cat: +code.s
 const OBRIG = { obrigatorio: 'Obrigatório', quando_necessario: 'Somente quando necessário', dispensado: 'Dispensado' };
 
 /* ---------- Banco local (IndexedDB) ---------- */
-const STORES = ['empresas', 'contratos', 'competencias', 'prestacoes', 'controle', 'receber', 'pagar', 'notas', 'beneficios', 'folha', 'fgts', 'dctf', 'certidoes', 'rescisoes', 'contas', 'transferencias', 'medicoes', 'planos', 'documentos', 'log', 'config', 'importacoes', 'produtos', 'estmov', 'epis'];
+const STORES = ['empresas', 'contratos', 'competencias', 'prestacoes', 'controle', 'receber', 'pagar', 'notas', 'beneficios', 'folha', 'fgts', 'dctf', 'certidoes', 'rescisoes', 'contas', 'transferencias', 'medicoes', 'planos', 'documentos', 'log', 'config', 'importacoes', 'produtos', 'estmov', 'epis', 'excolab', 'expostos', 'exfuncoes', 'extipos', 'exexames', 'exclinicas', 'exprecos', 'exenc', 'exitens', 'exnf'];
 const DB = {
   db: null, nome: 'gestao_financeira_360',
   open() {

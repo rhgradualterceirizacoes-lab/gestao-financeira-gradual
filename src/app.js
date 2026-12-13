@@ -5,7 +5,7 @@ const NAV = [
   ['Prestação de contas e pessoal'], ['prestacao', 'Prestação de Contas', 'clipboard-check'], ['beneficios', 'Benefícios', 'gift'], ['folha', 'Folha de Pagamento', 'wallet-cards'], ['fgts', 'FGTS', 'landmark'], ['dctf', 'DCTFWeb e INSS', 'scroll-text'], ['certidoes', 'Certidões', 'shield-check'], ['rescisoes', 'Rescisões Trabalhistas', 'user-minus'],
   ['Gestão'], ['documentos', 'Gestão de Documentos', 'folder-open'], ['calendario', 'Calendário de Obrigações', 'calendar-days'], ['dre', 'DRE Gerencial', 'calculator'], ['kpis', 'Indicadores de Desempenho', 'gauge'], ['relatorios', 'Relatórios', 'file-bar-chart'], ['planos', 'Plano de Ação', 'target'],
   ['Estoque e Compras'], ['estoque', 'Estoque e Compras', 'package'],
-  ['Gestão de Exames'], ['exames', 'Gestão de Exames', 'stethoscope'],
+  ['Gestão de Exames'], ['exdash', 'Painel de exames', 'layout-dashboard'], ['exenc', 'Encaminhamentos para ASO', 'file-plus-2'], ['exgest', 'Gestão de exames', 'clipboard-list'], ['excolab', 'Colaboradores', 'users'], ['exvenc', 'Controle de vencimentos', 'alarm-clock'], ['exfin', 'Financeiro das clínicas', 'receipt'], ['exrel', 'Relatórios de exames', 'file-bar-chart'], ['exhist', 'Histórico de exames', 'history'], ['excad', 'Cadastros de exames', 'folder-cog'],
   ['Sistema'], ['notificacoes', 'Central de Notificações', 'bell'], ['configuracoes', 'Configurações', 'settings'], ['backup', 'Backup e Segurança', 'database-backup']
 ];
 const TITLES = Object.fromEntries(NAV.filter(n => n.length > 1).map(n => [n[0], n[1]]));
@@ -19,13 +19,12 @@ const AREA_INFO = {
   'Prestação de contas e pessoal': { ic: 'clipboard-check', cor: '#1D4C86', desc: 'Checklists por contrato, benefícios, folha, FGTS, DCTFWeb, certidões e rescisões.' },
   'Gestão': { ic: 'briefcase', cor: '#2C8790', desc: 'Documentos, calendário de obrigações, DRE, indicadores, relatórios e plano de ação.' },
   'Estoque e Compras': { ic: 'package', cor: '#3E6FA8', desc: 'Uniformes, EPIs e materiais: saldo, movimentações, compras e NFs, controle de EPIs e inventário.' },
-  'Gestão de Exames': { ic: 'stethoscope', cor: '#2E7D6B', desc: 'Controle de exames ocupacionais dos colaboradores.' },
+  'Gestão de Exames': { ic: 'stethoscope', cor: '#2E7D6B', desc: 'Exames ocupacionais (ASO) de Gradual e Corin: encaminhamentos, gestão dos exames, vencimentos, clínicas e relatórios.' },
   'Sistema': { ic: 'settings', cor: '#5B6670', desc: 'Notificações, configurações, usuários e acesso, importação e backup.' }
 };
 const areaDe = r => (AREAS.find(g => g.mods.some(m => m[0] === r)) || (r === 'importacao' ? AREAS.find(g => g.nome === 'Sistema') : null) || {}).nome || '';
 UI.area = '';
 function emPreparacao(host, titulo, texto) { host.innerHTML = `<div class="card" style="max-width:760px"><h3>${icon('hammer')} ${esc(titulo)} — em preparação</h3><p>${texto}</p><button class="btn" data-go="inicio">${icon('arrow-left')} Voltar ao início</button></div>`; refreshIcons(host); }
-V.exames = host => emPreparacao(host, 'Gestão de Exames', 'Este módulo será montado em seguida: controle de exames ocupacionais (admissional, periódico, demissional, retorno e mudança de função), vencimentos e alertas.');
 V.inicio = host => {
   const resumo = {
     'Visão geral': () => `${S.contratos.filter(c => !c.arquivado && (c.status || 'Ativo') === 'Ativo' && empOk(c.empresaId)).length} contrato(s) ativo(s)`,
@@ -33,7 +32,7 @@ V.inicio = host => {
     'Prestação de contas e pessoal': () => { const n = S.prestacoes.filter(p => matchEmp(p) && CALC.prest(p).cor === 'err').length; return n ? `<span style="color:var(--err)">${n} prestação(ões) atrasada(s)</span>` : 'Nenhuma prestação atrasada'; },
     'Gestão': () => `${S.planos.filter(p => matchEmp(p) && !['Concluído', 'Cancelado'].includes(p.status)).length} plano(s) de ação aberto(s)`,
     'Estoque e Compras': () => { if (!S.produtos.length) return '<span class="muted">Importe a planilha de estoque para começar</span>'; estCalc(); const b = S.produtos.filter(p => p.status !== 'Inativo' && has(p.minimo) && ['Abaixo do mínimo', 'Sem estoque'].includes(estDe(p.id).sit) && estDe(p.id).inv).length; const v = S.epis.filter(e => ['Vencido', 'Urgente'].includes(epiCalc(e).sit)).length; const si = S.produtos.filter(p => p.status !== 'Inativo' && !estDe(p.id).inv).length; return b || v ? `<span style="color:var(--err)">${b} item(ns) abaixo do mínimo · ${v} EPI(s) a trocar</span>` : si ? `${S.produtos.length} produto(s) · ${si} sem inventário` : `${S.produtos.length} produto(s) · estoque em dia`; },
-    'Gestão de Exames': () => '<span class="muted">Em preparação</span>',
+    'Gestão de Exames': () => { const L = exVencLists(); const ab = S.exitens.filter(i => matchEmp(i) && EX_OPEN.includes(i.status)).length; return L.venc.length || L.encExp.length ? `<span style="color:var(--err)">${L.venc.length} ASO(s) vencido(s) · ${L.encExp.length} encaminhamento(s) expirado(s)</span>` : S.excolab.length ? `${S.excolab.filter(matchEmp).length} colaborador(es) · ${ab} exame(s) em aberto` : '<span class="muted">Cadastre funções, clínicas e colaboradores para começar</span>'; },
     'Sistema': () => { const n = notificacoes().filter(x => !x.lida).length; return n ? `<span style="color:var(--err)">${n} notificação(ões) não lida(s)</span>` : 'Sem notificações pendentes'; }
   };
   const areas = AREAS.map(g => Object.assign({}, g, { mods: g.mods.filter(m => can(m[0])) })).filter(g => g.mods.length);
@@ -118,6 +117,7 @@ function globalSearch(q) {
   S.notas.filter(n => norm(n.numero + ' ' + ctNome(n.contratoId)).includes(q)).forEach(n => add('file-text', 'NF ' + (n.numero || 's/nº') + ' · ' + ctNome(n.contratoId), fmtComp(n.comp) + ' · ' + fmtBRL(n.valorBruto) + ' · ' + n.status, 'notas?id=' + n.id));
   S.receber.filter(r => norm(r.nf + ' ' + r.boleto + ' ' + ctNome(r.contratoId)).includes(q)).forEach(r => add('hand-coins', 'A receber · ' + ctNome(r.contratoId), fmtComp(r.comp) + ' · ' + fmtBRL(CALC.rec(r).liquido) + ' · ' + CALC.rec(r).st, 'receber?id=' + r.id));
   S.pagar.filter(p => norm(p.fornecedor + ' ' + p.descricao + ' ' + p.numDoc).includes(q)).forEach(p => add('receipt', 'A pagar · ' + p.fornecedor, p.categoria + ' · ' + fmtComp(p.comp) + ' · ' + fmtBRL(p.valor), 'pagar?id=' + p.id));
+  S.excolab.filter(c => matchEmp(c) && norm([c.nome, c.cpf, c.matricula].join(' ')).includes(q)).forEach(c => add('user', c.nome, 'Colaborador · ' + (ctNome(c.contratoId) || '') + ' · ASO: ' + exVenc(c).sit, 'excolab'));
   S.documentos.filter(d => norm(d.nome + ' ' + d.categoria).includes(q)).forEach(d => add('file', d.nome, 'Documento · ' + (ctNome(d.contratoId) || empNome(d.empresaId)), 'documentos'));
   S.planos.filter(p => norm(p.problema + ' ' + p.oque + ' ' + p.quem).includes(q)).forEach(p => add('target', p.oque || p.problema, 'Plano de ação · ' + (p.status || ''), 'planos?id=' + p.id));
   S.certidoes.filter(c => norm(c.tipo + ' ' + c.numero).includes(q)).forEach(c => add('shield-check', c.tipo, empNome(c.empresaId) + ' · validade ' + fmtDate(c.validade), 'certidoes?id=' + c.id));
@@ -132,6 +132,7 @@ async function init() {
   try { await loadAll(); } catch (e) { console.error(e); DB.useMemory(); for (const s of STORES) S[s] = []; await loadAll(); }
   try { await corrigirAliasContratos(); } catch (e) { console.warn('Correção de contratos:', e); }
   try { await corrigirFGTSPorEmpresa(); } catch (e) { console.warn('Correção FGTS:', e); }
+  try { await exSeed(); } catch (e) { console.warn('Cadastros base de exames:', e); }
   if (DB.mem) { const bn = $('#memBanner'); bn.style.display = ''; }
   if (UI.empresa && !emp(UI.empresa)) UI.empresa = '';
   const miss = ['Chart', 'XLSX', 'jspdf', 'PDFLib', 'lucide', 'JSZip'].filter(n => !libOk(n));

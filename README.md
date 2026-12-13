@@ -44,6 +44,20 @@ Estoque único do grupo (uniformes, EPIs e materiais), com abas: Painel, Saldo e
 - **Controle de EPIs**: entrega por colaborador, próxima troca pela periodicidade do item (90 dias = 3 meses), termo assinado, alertas de vencido/urgente na Central de Notificações. A entrega pode baixar o estoque automaticamente.
 - **Importação** (Configurações › Importação) da planilha de Gestão de Estoque: Cadastro Produtos, Estoque Principal (saldo guardado como referência para o inventário), Notas Fiscais, Movimentações e Controle EPIs, com prévia, inconsistências e reimportação sem duplicar.
 
+## Gestão de Exames (base: SIGEO)
+
+Exames ocupacionais (ASO) de Gradual e Corin, com as funções do SIGEO na identidade visual do site:
+
+- **Painel**: 18 indicadores e 12 gráficos com filtros por tipo de data (solicitação, realização, ASO, faturamento), período, contrato, posto, função, tipo de ASO e clínica.
+- **Encaminhamentos para ASO**: formulário oficial em 6 seções, com logo e nome da empresa do contrato (Gradual ou Corin), numeração anual própria por empresa, sugestão de exames do PCMSO da função, alerta de exame em aberto, impressão, PDF, duplicar e cancelar. Cada exame marcado vira um registro individual.
+- **Gestão de exames**: status por exame (Solicitado, Agendado, Realizado, Não compareceu, Reagendado, Cancelado), datas de agendamento, realização e recebimento do ASO, atualização em lote e histórico.
+- **Colaboradores**: CPF validado e sem duplicidade, histórico de função/posto/contrato, último ASO e próximo exame pela periodicidade PCMSO da função.
+- **Controle de vencimentos**: vencidos, 7/15/30/60 dias, precisam de novo encaminhamento, solicitados não realizados, encaminhamentos expirados, ASOs não recebidos e pendências de configuração.
+- **Financeiro das clínicas**: custos por agrupamento, a faturar, notas fiscais das clínicas, conciliação (cobrado e não realizado, divergência de valor, duplicidade, total da NF) e geração da conta a pagar com rateio por contrato.
+- **Relatórios** (31) com exportação PDF, Excel, CSV e impressão; CPF mascarado. **Histórico** de todas as alterações.
+- **Cadastros**: postos, funções (periodicidade e exames do PCMSO), tipos de ASO, exames, clínicas com tabela de preços. Contratos e clientes são os do cadastro do site.
+- Controle administrativo: não armazena diagnósticos nem laudos clínicos.
+
 ## Importação da planilha financeira
 
 Em **Configurações › Importação**, o sistema também aceita a planilha **Controle Financeiro e Fiscal** (abas Listagem, Lançamentos e Medições). O tipo de planilha é reconhecido automaticamente, e há uma prévia com conferência dos vínculos de contratos e um relatório de inconsistências. Cada aba vai para o seu lugar:
