@@ -84,38 +84,24 @@ function empresaPorNome(nome) {
   return S.empresas.find(e => IMP.normI(e.razaoSocial) === k || IMP.normI(e.nomeFantasia) === k) || S.empresas.map(e => ({ e, s: Math.max(IMP.score(nome, e.razaoSocial || ''), IMP.score(e.razaoSocial || '', nome), IMP.score(nome, e.nomeFantasia || '')) })).filter(x => x.s >= 0.75).sort((a, b) => b.s - a.s).map(x => x.e)[0] || null;
 }
 function propostaContratosFin(res) {
-  const QUAL = new Set(['CORIN', 'VIG', 'VIGILANCIA', 'APOIO', 'GRADUAL', 'CONDOMINIO', 'EDIFICIO', 'EDFICIO', 'EDFIICIO', 'DO', 'DA', 'DE', 'DOS', 'DAS', 'E', 'CLUBE', 'RESIDENCE', 'RESIDENCIAL', 'CONJUNTO', 'SUBCONDOMINIO', 'COMPLEXO', 'EMPRESARIAL', 'LTDA', 'S', 'A']);
-  const core = s => new Set(IMP.normI(s).split(' ').filter(t => t && !QUAL.has(t)));
-  const qual = s => { const t = ' ' + IMP.normI(s) + ' '; return { corin: /\s(CORIN|VIG|VIGILANCIA|APOIO)\s/.test(t), sub: /\s(VIG|VIGILANCIA)\s/.test(t) ? 'VIG' : /\sAPOIO\s/.test(t) ? 'APOIO' : '' }; };
-  const lev = (a, b) => { const m = a.length, n = b.length; if (Math.abs(m - n) > 3) return 9; let p = Array.from({ length: n + 1 }, (_, k) => k); for (let x = 1; x <= m; x++) { const c = [x]; for (let y = 1; y <= n; y++) c[y] = Math.min(p[y] + 1, c[y - 1] + 1, p[y - 1] + (a[x - 1] === b[y - 1] ? 0 : 1)); p = c; } return p[n]; };
-  const tokEq = (a, b) => a === b || (a.length >= 7 && b.length >= 7 && lev(a, b) <= 3) || (a.length >= 5 && b.length >= 5 && lev(a, b) <= 1);
-  const sim = (a, b) => { const A = [...core(a)], B = [...core(b)]; if (!A.length || !B.length) return 0; let i = 0; A.forEach(x => { if (B.some(y => tokEq(x, y))) i++; }); if (!i) return 0; return i / Math.min(A.length, B.length) * 0.6 + i / (A.length + B.length - i) * 0.4; };
   const temChecklist = x => S.prestacoes.some(p => p.contratoId === x.id) || ((x.origem || {}).abas || []).some(a => /^Aba /.test(a));
   const soFgts = x => { const ab = (x.origem || {}).abas || []; return ab.length > 0 && ab.every(a => /^FGTS/i.test(a)); };
+  const lista = S.contratos.filter(x => !x.arquivado);
   const props = res.contratos.map((c, i) => {
     const nomeCurto = c.chave.replace(/^CT[\s-]*\d+\s*-?\s*/i, '').trim() || c.cliente;
     const e = empresaPorNome(c.empresa);
-    const q = { corin: /CORIN/i.test(c.empresa), sub: /CORIN/i.test(c.empresa) ? (/APOIO/i.test(c.empresa) ? 'APOIO' : 'VIG') : '' };
-    const cands = [];
-    for (const x of S.contratos.filter(x => !x.arquivado)) {
-      if (x.codigo && IMP.normI(x.codigo) === IMP.normI(c.chave.split(/\s+-\s+|\s/)[0])) { cands.push({ x, s: 1.01 }); continue; }
-      let s = Math.max(sim(nomeCurto, x.nome), sim(c.cliente, x.nome) * 0.95);
-      if (!s) continue;
-      const qx = qual(x.nome); const ex = x.empresaId ? emp(x.empresaId) : null;
-      if (ex) { if ((grupoEmp(ex) === 'Corin') !== q.corin) s *= 0.3; else if (e && ex.id !== e.id) s *= 0.5; }
-      else if (qx.corin) { if (!q.corin) s *= 0.3; else if (q.sub && qx.sub && q.sub !== qx.sub) s *= 0.3; else if (q.sub && !qx.sub) s *= 0.9; }
-      else if (q.corin) s *= 0.75;
-      if (soFgts(x)) s *= 0.8;
-      if (temChecklist(x)) s += 0.15;
-      cands.push({ x, s: Math.round(s * 100) / 100 });
-    }
-    cands.sort((a, b) => b.s - a.s);
+    const q = { corin: /CORIN/i.test(c.empresa), sub: /CORIN/i.test(c.empresa) ? (/APOIO/i.test(c.empresa) ? 'APOIO' : 'VIG') : '', empresaId: e ? e.id : '', forte: true };
+    const cod = IMP.normI(c.chave.split(/\s+-\s+|\s/)[0]);
+    const porCod = lista.find(x => x.codigo && IMP.normI(x.codigo) === cod);
+    let cands = porCod ? [{ x: porCod, s: 1.5 }] : IMP.candidatos([nomeCurto, c.cliente], q, lista).map(k => ({ x: k.x, s: Math.round((k.s * (soFgts(k.x) ? 0.8 : 1) + (temChecklist(k.x) ? 0.15 : 0)) * 100) / 100 })).sort((a, b) => b.s - a.s);
     return { i, c, nomeCurto, empresaId: e ? e.id : '', incluir: true, cands, aviso: !e && c.empresa ? `Empresa "${c.empresa}" não encontrada no cadastro.` : '' };
   });
-  // atribuição sem repetir o mesmo contrato do sistema (maior semelhança primeiro)
   const usados = new Set();
-  props.flatMap(p => p.cands.filter(k => k.s >= 0.7).map(k => ({ p, k }))).sort((a, b) => b.k.s - a.k.s).forEach(({ p, k }) => { if (p.destino || usados.has(k.x.id)) return; p.destino = 'EX:' + k.x.id; p.score = k.s; usados.add(k.x.id); });
+  props.map(p => ({ p, k: IMP.escolher(p.cands) })).filter(o => o.k).sort((a, b) => b.k.s - a.k.s).forEach(({ p, k }) => { if (usados.has(k.x.id)) return; p.destino = 'EX:' + k.x.id; p.score = k.s; usados.add(k.x.id); });
   props.forEach(p => { if (!p.destino) { p.destino = 'NOVO'; p.score = 0; } const alt = p.cands.find(k => 'EX:' + k.x.id !== p.destino && k.s >= 0.5); p.sug = alt || null; });
+  // nomes repetidos entre contratos novos (ex.: dois "CAXANGA") recebem a empresa no nome
+  const cont = {}; props.forEach(p => { const k = IMP.normI(p.nomeCurto); cont[k] = (cont[k] || 0) + 1; });
+  props.forEach(p => { if (cont[IMP.normI(p.nomeCurto)] > 1 && p.c.empresa) p.nomeCurto = p.nomeCurto + ' — ' + p.c.empresa.toUpperCase(); });
   return props;
 }
 function importFinPreview(res) {

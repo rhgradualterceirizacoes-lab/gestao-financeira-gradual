@@ -196,7 +196,7 @@ V.importacao = host => {
 };
 function importPreview(res) {
   const props = IMP.propose(res, S.contratos);
-  props.forEach(p => { p.incluir = true; p.empresaId = ''; p.destino = p.acao === 'existente' ? 'EX:' + p.existenteId : 'NOVO'; });
+  props.forEach(p => { p.incluir = true; p.empresaId = ''; p.destino = p.acao === 'existente' ? 'EX:' + p.existenteId : p.uniao ? 'P:' + p.uniao : 'NOVO'; });
   let tab = 'ct';
   const opts = { comp: 'SEM', ck: true, ctrl: true, fgts: true };
   const destOpts = p => [{ v: 'NOVO', l: 'Criar novo contrato' }].concat(S.contratos.map(c => ({ v: 'EX:' + c.id, l: 'Atualizar existente: ' + c.nome }))).concat(props.filter(x => x !== p).map(x => ({ v: 'P:' + x.key, l: 'Unir com: ' + x.nome })));

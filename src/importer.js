@@ -170,14 +170,44 @@ const IMP = (() => {
     return res;
   }
   /* Monta a proposta de contratos: lista única com origem e conferência de semelhança */
+
+  /* ---------- Semelhança com contratos já cadastrados (usada pelas duas importações) ---------- */
+  const STOPC = new Set(['CORIN', 'VIG', 'VIGILANCIA', 'APOIO', 'GRADUAL', 'CONDOMINIO', 'CONDOMINIOS', 'EDIFICIO', 'EDFICIO', 'EDFIICIO', 'DO', 'DA', 'DE', 'DOS', 'DAS', 'E', 'CLUBE', 'RESIDENCE', 'RESIDENCIAL', 'RESIDENCIAIS', 'CONJUNTO', 'SUBCONDOMINIO', 'COMPLEXO', 'EMPRESARIAL', 'LTDA', 'S', 'A', 'TERCEIRIZACAO', 'SERVICOS', 'PATRIMONIAL']);
+  const coreT = s => [...new Set(normI(s).split(' ').filter(t => t && !STOPC.has(t)))];
+  const lev = (a, b) => { const m = a.length, n = b.length; if (Math.abs(m - n) > 3) return 9; let p = Array.from({ length: n + 1 }, (_, k) => k); for (let x = 1; x <= m; x++) { const c = [x]; for (let y = 1; y <= n; y++) c[y] = Math.min(p[y] + 1, c[y - 1] + 1, p[y - 1] + (a[x - 1] === b[y - 1] ? 0 : 1)); p = c; } return p[n]; };
+  const tokEq = (a, b) => a === b || (a.length >= 7 && b.length >= 7 && lev(a, b) <= 3) || (a.length >= 5 && b.length >= 5 && lev(a, b) <= 1);
+  function simCore(a, b) { const A = coreT(a), B = coreT(b); if (!A.length || !B.length) return 0; let i = 0; A.forEach(x => { if (B.some(y => tokEq(x, y))) i++; }); if (!i) return 0; return i / Math.min(A.length, B.length) * 0.6 + i / (A.length + B.length - i) * 0.4; }
+  const marcas = s => { const t = ' ' + normI(s) + ' '; return { corin: /\s(CORIN|VIG|VIGILANCIA|APOIO)\s/.test(t), sub: /\s(VIG|VIGILANCIA)\s/.test(t) ? 'VIG' : /\sAPOIO\s/.test(t) ? 'APOIO' : '' }; };
+  /* nomes: textos alternativos; q: {corin:true|false|null, sub, empresaId}; retorna candidatos ordenados */
+  function candidatos(nomes, q, lista) {
+    const out = [];
+    for (const x of lista) {
+      const xn = String(x.nome || '').split(' — ')[0]; let s = 0; for (const n of nomes) if (n) s = Math.max(s, simCore(n, xn));
+      if (!s) continue;
+      const ex = x.empresaId && typeof emp === 'function' ? emp(x.empresaId) : null;
+      const exCorin = ex ? (typeof grupoEmp === 'function' ? grupoEmp(ex) === 'Corin' : /CORIN/i.test(ex.razaoSocial || '')) : null;
+      const mx = marcas(xn);
+      const xCorin = exCorin !== null ? exCorin : (mx.corin ? true : null);
+      const xSub = ex ? (/APOIO/i.test(ex.razaoSocial || '') ? 'APOIO' : /VIG/i.test(ex.razaoSocial || '') ? 'VIG' : mx.sub) : mx.sub;
+      if (q.corin === true) { if (xCorin === false) s *= 0.3; else if (xCorin === null) s *= 0.75; else if (q.sub && xSub && q.sub !== xSub) s *= 0.3; else if (q.sub && !xSub) s *= 0.9; }
+      else if (q.corin === false) { if (xCorin === true) s *= q.forte ? 0.3 : 0.85; }
+      if (q.empresaId && x.empresaId && q.empresaId !== x.empresaId && !(xCorin && q.corin)) s *= 0.5;
+      out.push({ x, s: Math.round(s * 100) / 100 });
+    }
+    return out.sort((a, b) => b.s - a.s);
+  }
+  /* melhor candidato, recusando empate entre empresas diferentes */
+  function escolher(cands, limite = 0.7) {
+    const top = cands[0]; if (!top || top.s < limite) return null;
+    const seg = cands[1]; if (seg && top.s - seg.s < 0.05 && (seg.x.empresaId || '') !== (top.x.empresaId || '')) return null;
+    return top;
+  }
   function propose(res, existentes) {
     const props = []; // {key, nome, origem:[...], acao:'novo'|'existente', existenteId, sugestaoEmpresa, avisos:[]}
     const exCands = (existentes || []).map(c => ({ key: 'EX:' + c.id, nome: c.nome }));
     const add = (nome, origem) => {
       const p = { key: 'P' + props.length, nome, origem: [origem], acao: 'novo', existenteId: null, avisos: [], checklist: null, controle: null, fgts: [] };
-      const ex = bestMatch([nome], exCands);
-      if (ex && ex.score >= 0.99) { p.acao = 'existente'; p.existenteId = ex.key.slice(3); p.avisos.push('Já cadastrado no sistema: será atualizado apenas nos campos vazios.'); }
-      else if (ex && ex.score >= 0.6) p.avisos.push(`Semelhante a contrato já cadastrado "${ex.nome}" (${Math.round(ex.score * 100)}%). Conferir.`);
+      p.cands = candidatos([nome], Object.assign({ forte: false }, marcas(nome), { corin: marcas(nome).corin ? true : false }), existentes || []);
       props.push(p); return p;
     };
     (res.controle?.linhas || []).forEach(l => { const p = add(l.nome, res.controle.aba + ' linha ' + l.linha); p.controle = l; });
@@ -209,6 +239,18 @@ const IMP = (() => {
       else if (/CORIN/.test(n) && /APOIO/.test(n)) p.sugestaoEmpresa = { nome: 'Corin Apoio e Serviços', motivo: 'Nome contém "CORIN" e "APOIO" (empresa pendente de confirmação cadastral)' };
       else if (/CORIN/.test(n)) p.sugestaoEmpresa = { nome: 'Corin (entidade a definir)', motivo: 'Nome contém "CORIN"' };
     });
+    // vínculo com contratos já cadastrados: prioriza quem tem checklist; registros só de FGTS se unem ao contrato já escolhido
+    if ((existentes || []).length) {
+      props.forEach(p => { const m = marcas(p.nome + ' ' + (p.checklist ? p.checklist.aba : '')); p.cands = candidatos([p.nome, p.checklist ? p.checklist.cliente : '', ...(p.fgts || []).map(f => f.nome)], { corin: m.corin ? true : false, sub: m.sub, forte: false }, existentes); p.prio = (p.checklist ? 0.15 : 0) - (!p.checklist && !p.controle ? 0.2 : 0); });
+      const usados = new Map();
+      props.map(p => ({ p, k: escolher(p.cands) })).filter(o => o.k).sort((a, b) => (b.k.s + b.p.prio) - (a.k.s + a.p.prio)).forEach(({ p, k }) => {
+        const dono = usados.get(k.x.id);
+        if (!dono) { usados.set(k.x.id, p); p.acao = 'existente'; p.existenteId = k.x.id; p.avisos.push(k.s >= 0.99 ? 'Já cadastrado no sistema: será atualizado apenas nos campos vazios.' : `Vinculado ao contrato já cadastrado "${k.x.nome}" por semelhança (${Math.round(Math.min(1, k.s) * 100)}%); atualiza apenas campos vazios.`); }
+        else if (!p.checklist && !p.controle) { p.uniao = dono.key; p.avisos.push(`Mesmo contrato que "${dono.nome}" (cadastrado como "${k.x.nome}"): será unido a ele.`); }
+        else p.avisos.push(`Semelhante ao contrato já cadastrado "${k.x.nome}", que já foi vinculado a "${dono.nome}". Conferir.`);
+      });
+      props.forEach(p => { if (p.acao !== 'existente' && !p.uniao) { const alt = p.cands.find(k => k.s >= 0.5); if (alt) p.avisos.push(`Semelhante a contrato já cadastrado "${alt.x.nome}" (${Math.round(Math.min(1, alt.s) * 100)}%). Mantido separado — confira.`); } });
+    }
     // duplicidades internas
     for (let i = 0; i < props.length; i++) for (let j = i + 1; j < props.length; j++) {
       const s = score(props[i].nome, props[j].nome);
@@ -224,6 +266,6 @@ const IMP = (() => {
     if (a === 'TRADE APOIO') return 'TRADE CENTER APOIO';
     return String(ch.cliente || ch.aba).toUpperCase().replace(/\s+/g, ' ').trim();
   }
-  return { parse, propose, normI, score, flagsFromObs, emailsOf };
+  return { parse, propose, normI, score, flagsFromObs, emailsOf, candidatos, escolher, marcas, simCore };
 })();
 if (typeof module !== 'undefined') module.exports = IMP;

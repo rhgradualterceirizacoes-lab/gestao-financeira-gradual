@@ -76,14 +76,17 @@ function telaLogin(onOk) {
     <div class="lg-lbl">Usuário</div><input id="lgu" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${primeiro ? 'Ex.: maria.souza' : 'Seu nome de usuário'}" required>
     <div class="lg-lbl">Senha</div><input type="password" id="lgp" autocomplete="${primeiro ? 'new-password' : 'current-password'}" placeholder="${primeiro ? 'Mínimo de 6 caracteres' : 'Sua senha'}" required>
     ${primeiro ? '<div class="lg-lbl">Confirmar senha</div><input type="password" id="lgp2" autocomplete="new-password" required>' : ''}
-    <div id="lgmsg" class="lg-msg"></div><button class="btn p lg-go" type="submit">${icon('log-in')} ${primeiro ? 'Cadastrar e entrar' : 'Entrar'}</button></form>
+    <div id="lgmsg" class="lg-msg"></div><button class="btn p lg-go" type="button">${icon('log-in')} ${primeiro ? 'Cadastrar e entrar' : 'Entrar'}</button></form>
     ${primeiro ? '' : `<button type="button" class="lg-forgot" id="lgfg">Esqueci minha senha</button>`}
     <p class="lg-note">Acesso controlado neste navegador. Os dados ficam salvos somente neste computador.</p></div>`;
     refreshIcons(ov);
     $$('[data-esc]', ov).forEach(b => b.onclick = () => { sel = b.dataset.esc; $$('[data-esc]', ov).forEach(x => x.classList.toggle('on', x === b)); });
     const fg = $('#lgfg', ov); if (fg) fg.onclick = esqueci;
-    $('#lgf', ov).onsubmit = async ev => {
-      ev.preventDefault(); const msg = $('#lgmsg', ov); const login = normLogin($('#lgu', ov).value), p = $('#lgp', ov).value;
+    $('#lgf', ov).onsubmit = ev => { ev.preventDefault(); doLogin(); };
+    $('.lg-go', ov).onclick = () => doLogin();
+    $$('#lgf input', ov).forEach(i => i.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); doLogin(); } }));
+    const doLogin = async () => {
+      const msg = $('#lgmsg', ov); const login = normLogin($('#lgu', ov).value), p = $('#lgp', ov).value;
       if (Date.now() < _bloqueio) { msg.textContent = `Muitas tentativas. Aguarde ${Math.ceil((_bloqueio - Date.now()) / 1000)} s.`; return; }
       if (primeiro) {
         const nome = $('#lgn', ov).value.trim();
