@@ -249,7 +249,7 @@ body.collapsed #side .brand.has-logo .logo{display:grid}
 .ex-tipo span{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;border:1.5px solid var(--line);border-radius:var(--r-sm);cursor:pointer;text-align:center;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;background:var(--card);height:100%}
 .ex-tipo span i{font-style:normal;font-size:20px}.ex-tipo span:hover{border-color:var(--verde-2);background:var(--verde-soft)}
 .ex-tipo input:checked+span,.ex-tipo span.sel{border-color:var(--navy);background:var(--navy);color:#fff}
-.ex-exs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:7px}.ex-ex input{display:none}
+.ex-exs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:7px;align-items:start}.ex-exw{display:flex;flex-direction:column;gap:4px}.ex-val{display:flex;align-items:center;gap:6px;padding:0 4px}.ex-val span{font-size:11px;color:var(--text-2)}.ex-val input{width:100%;padding:5px 8px;border:1.5px solid var(--verde);border-radius:6px;text-align:right;font-weight:600;background:var(--card)}.ex-val small{font-size:10px;color:var(--warn);font-weight:600}.ex-ex input{display:none}
 .ex-ex span{display:flex;align-items:center;gap:8px;padding:8px 11px;border:1.5px solid var(--line);border-radius:8px;cursor:pointer;font-size:12.5px;background:var(--card)}
 .ex-ex span i{width:16px;height:16px;border:1.5px solid var(--cinza);border-radius:4px;flex-shrink:0;display:grid;place-items:center}.ex-ex span em{margin-left:auto;font-style:normal;font-size:11px;color:var(--text-2);font-weight:600}
 .ex-ex span:hover{border-color:var(--verde-2);background:var(--verde-soft)}

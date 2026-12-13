@@ -174,7 +174,8 @@ function exHistColab(id) {
 /* ---------- Encaminhamento para ASO ---------- */
 const EXENC = { tab: 'novo', draft: null, wantColab: false };
 function exNewDraft() { const c = exCfg(), cl = S.exclinicas.find(x => exAtivo(x) && /segclin/i.test(x.fantasia)) || S.exclinicas.find(exAtivo); return { data: today(), clinicaId: cl ? cl.id : '', validadeDias: num(c.validadePadrao) || 30, exames: [], solicitante: c.solicitante || (SESS.nome || ''), outros: '', obs: '', tipoAsoId: '', colabId: '', funcaoId: '', contratoId: '', postoId: '', supervisor: '', dataPrevista: '', empresaId: empDef() }; }
-const exEncTotal = d => sum(d.exames || [], id => exPreco(d.clinicaId, id));
+const exValEnc = (d, id) => d.valores && has(d.valores[id]) ? num(d.valores[id]) : exPreco(d.clinicaId, id);
+const exEncTotal = d => sum(d.exames || [], id => exValEnc(d, id));
 const exValidade = d => d.data && d.validadeDias ? addDays(d.data, +d.validadeDias) : '';
 function exFillColab(d, c) { d.colabId = c.id; d.funcaoId = c.funcaoId || ''; d.contratoId = c.contratoId || ''; d.postoId = c.postoId || ''; d.supervisor = c.supervisor || exSupOf(c.postoId, c.contratoId); d.empresaId = (ct(c.contratoId) || {}).empresaId || d.empresaId; }
 function exNextSeq(ano, empresaId) { return Math.max(0, ...S.exenc.filter(e => e.ano === ano && (e.empresaId || '') === (empresaId || '')).map(e => e.seq || 0)) + 1; }
@@ -203,8 +204,8 @@ function exEncFormHTML(d) {
      ${F('Contrato / cliente', `<select id="e_contratoId">${optList(ctOpts('Selecione o contrato…'), d.contratoId)}</select>`, 'w6', true)}${F('Empresa emissora', ctE ? ro(exEmpNome(ctE)) : `<select id="e_empresaId">${optList(empOpts('Selecione…'), d.empresaId)}</select>`, 'w6', true)}
      ${F('Posto de trabalho', `<select id="e_postoId"><option value="">${postos.length ? 'Selecione o posto…' : 'Sem postos cadastrados neste contrato'}</option>${postos.map(p => `<option value="${p.id}" ${p.id === d.postoId ? 'selected' : ''}>${esc(p.nome)}</option>`).join('')}</select>`, 'w6')}${F('Supervisor', `<input id="e_supervisor" value="${esc(d.supervisor || '')}">`, 'w3')}${F('Centro de custo', ro(exCcOf(d.postoId, d.contratoId)), 'w3')}</div>`)}
    ${exSec(4, 'Tipo de ASO <span style="color:var(--err)">*</span>', `<div class="ex-tipos">${tipos.map(t => `<label class="ex-tipo"><input type="radio" name="e_tipo" value="${t.id}" ${t.id === d.tipoAsoId ? 'checked' : ''}><span><i>${esc(t.icone || '🩺')}</i>${esc(t.nome)}</span></label>`).join('') || '<span class="muted small">Cadastre os tipos de ASO.</span>'}</div>`)}
-   ${exSec(5, 'Exames solicitados', `<div class="row" style="margin-bottom:10px"><button type="button" class="btn sm" id="e_sugerir">${icon('wand-2')} Sugerir exames previstos para a função (PCMSO)</button><span class="small muted">A sugestão não substitui a validação médica do PCMSO — confirme a seleção.</span></div>
-     <div class="ex-exs">${exs.map(e => `<label class="ex-ex"><input type="checkbox" value="${e.id}" ${(d.exames || []).includes(e.id) ? 'checked' : ''}><span><i></i>${esc(e.nome)}<em>${fmtBRL(exPreco(d.clinicaId, e.id))}</em></span></label>`).join('') || '<span class="muted small">Cadastre os exames.</span>'}</div>
+   ${exSec(5, 'Exames solicitados', `<div class="row" style="margin-bottom:10px"><button type="button" class="btn sm" id="e_sugerir">${icon('wand-2')} Sugerir exames previstos para a função (PCMSO)</button><span class="small muted">A sugestão não substitui a validação médica do PCMSO — confirme a seleção. O valor de cada exame marcado pode ser editado.</span></div>
+     <div class="ex-exs">${exs.map(e => { const on = (d.exames || []).includes(e.id), alt = on && d.valores && has(d.valores[e.id]) && num(d.valores[e.id]) !== exPreco(d.clinicaId, e.id); return `<div class="ex-exw"><label class="ex-ex"><input type="checkbox" value="${e.id}" ${on ? 'checked' : ''}><span><i></i>${esc(e.nome)}${on ? '' : `<em>${fmtBRL(exPreco(d.clinicaId, e.id))}</em>`}</span></label>${on ? `<div class="ex-val"><span>R$</span><input data-exv="${e.id}" data-money inputmode="decimal" value="${maskMoneyStr(exValEnc(d, e.id))}" title="Valor deste exame neste encaminhamento">${alt ? `<small title="Valor da tabela: ${fmtBRL(exPreco(d.clinicaId, e.id))}">editado</small>` : ''}</div>` : ''}</div>`; }).join('') || '<span class="muted small">Cadastre os exames.</span>'}</div>
      <div class="row" style="justify-content:space-between;margin:10px 0"><span class="small muted">${(d.exames || []).length} exame(s) selecionado(s)</span><b style="color:var(--verde)">Total previsto: ${fmtBRL(exEncTotal(d))}</b></div>
      <div class="fg">${F('Outros exames / observações', `<textarea id="e_outros" placeholder="Exames adicionais ou observações relevantes (não registre diagnósticos)…">${esc(d.outros || '')}</textarea>`, 'w12')}</div>`)}
    ${exSec(6, 'Data e observações', `<div class="fg">${F('Data de emissão', `<input type="date" id="e_data" value="${d.data || ''}">`, 'w3', true)}${F('Competência (solicitação)', ro(exComp(d.data)), 'w3')}${F('Validade do encaminhamento', `<select id="e_validadeDias">${[15, 30, 60].map(v => `<option value="${v}" ${+d.validadeDias === v ? 'selected' : ''}>${v} dias</option>`).join('')}</select>`, 'w3')}${F('Válido até', ro(fmtDate(exValidade(d))), 'w3')}
@@ -218,7 +219,8 @@ function exEncRead(root) {
   ['clinicaId', 'funcaoId', 'contratoId', 'postoId', 'supervisor', 'outros', 'obs', 'data', 'dataPrevista', 'solicitante', 'empresaId'].forEach(k => { const v = g('e_' + k); if (v !== undefined) d[k] = v; });
   const v = g('e_validadeDias'); if (v) d.validadeDias = +v;
   const t = $('input[name="e_tipo"]:checked', root); d.tipoAsoId = t ? t.value : '';
-  d.exames = $$('.ex-exs input:checked', root).map(i => i.value);
+  d.exames = $$('.ex-exs input[type=checkbox]:checked', root).map(i => i.value);
+  const vals = {}; $$('[data-exv]', root).forEach(i => { const v = parseMoney(i.value); if (v !== null && d.exames.includes(i.dataset.exv) && Math.abs(v - exPreco(d.clinicaId, i.dataset.exv)) > 0.004) vals[i.dataset.exv] = v; }); d.valores = vals;
   const ce = (ct(d.contratoId) || {}).empresaId; if (ce) d.empresaId = ce;
 }
 async function exEncSave(root, silent) {
@@ -238,9 +240,9 @@ async function exEncSave(root, silent) {
   const cur = S.exitens.filter(i => i.encId === enc.id);
   for (const it of cur) {
     if (!enc.exames.includes(it.exameId)) { if (it.status === 'Realizado') { enc.exames.push(it.exameId); toast('Exame já realizado não pode ser removido: ' + exN('exexames', it.exameId), 'warn'); } else await removeRec('exitens', it.id, `Exame ${exN('exexames', it.exameId)} removido do encaminhamento ${enc.numero}`); }
-    else if (it.status !== 'Realizado' && it.status !== 'Cancelado') { Object.assign(it, { clinicaId: enc.clinicaId, tipoAsoId: enc.tipoAsoId, contratoId: enc.contratoId, postoId: enc.postoId, funcaoId: enc.funcaoId, empresaId: enc.empresaId, valor: exPreco(enc.clinicaId, it.exameId), dtSolic: enc.data }); await save('exitens', it, { silent: true }); }
+    else if (it.status !== 'Realizado' && it.status !== 'Cancelado') { Object.assign(it, { clinicaId: enc.clinicaId, tipoAsoId: enc.tipoAsoId, contratoId: enc.contratoId, postoId: enc.postoId, funcaoId: enc.funcaoId, empresaId: enc.empresaId, valor: exValEnc(enc, it.exameId), dtSolic: enc.data }); await save('exitens', it, { silent: true }); }
   }
-  const novos = enc.exames.filter(x => !cur.some(i => i.exameId === x)).map(x => ({ id: uid(), encId: enc.id, colabId: enc.colabId, exameId: x, contratoId: enc.contratoId, postoId: enc.postoId, funcaoId: enc.funcaoId, tipoAsoId: enc.tipoAsoId, clinicaId: enc.clinicaId, empresaId: enc.empresaId, status: 'Solicitado', dtSolic: enc.data, dtAgend: '', dtReal: '', dtASO: '', valor: exPreco(enc.clinicaId, x), responsavel: enc.solicitante || '' }));
+  const novos = enc.exames.filter(x => !cur.some(i => i.exameId === x)).map(x => ({ id: uid(), encId: enc.id, colabId: enc.colabId, exameId: x, contratoId: enc.contratoId, postoId: enc.postoId, funcaoId: enc.funcaoId, tipoAsoId: enc.tipoAsoId, clinicaId: enc.clinicaId, empresaId: enc.empresaId, status: 'Solicitado', dtSolic: enc.data, dtAgend: '', dtReal: '', dtASO: '', valor: exValEnc(enc, x), responsavel: enc.solicitante || '' }));
   if (novos.length) await saveMany('exitens', novos);
   await save('exenc', enc, { desc: `Encaminhamento ${enc.numero} ${isNew ? 'emitido' : 'alterado'} (${c ? c.nome : ''}) — ${enc.exames.length} exame(s) — ${exN('extipos', enc.tipoAsoId)} — ${exEmpNome(enc.empresaId)}` });
   EXENC.draft = JSON.parse(JSON.stringify(enc)); if (!silent) toast(`Encaminhamento ${enc.numero} ${isNew ? 'salvo' : 'atualizado'}.`, 'ok'); return enc;
@@ -332,7 +334,7 @@ V.exenc = host => {
     refreshIcons(host); return;
   }
   const paint = () => {
-    w.innerHTML = `<div class="exwrap">${exEncFormHTML(EXENC.draft)}</div>`; refreshIcons(w);
+    w.innerHTML = `<div class="exwrap">${exEncFormHTML(EXENC.draft)}</div>`; refreshIcons(w); bindMasks(w);
     const root = w;
     let busy = false; const repaint = () => { if (busy) return; busy = true; setTimeout(() => { busy = false; paint(); }, 0); };
     root.querySelector('#exForm').addEventListener('change', ev => {
@@ -340,7 +342,8 @@ V.exenc = host => {
       if (t.id === 'e_colab') { const v = t.value.trim().toLowerCase(), dv = v.replace(/\D/g, ''); const c = S.excolab.find(x => (x.nome + ' — ' + x.cpf).toLowerCase() === v) || S.excolab.find(x => dv.length >= 6 && (String(x.cpf).replace(/\D/g, '') === dv || x.matricula === t.value.trim())) || S.excolab.find(x => x.nome.toLowerCase() === v); if (c) { exFillColab(d, c); paint(); } else if (v) toast('Colaborador não encontrado. Use "Novo" para cadastrá-lo.', 'warn'); }
       else if (t.id === 'e_contratoId') { d.postoId = ''; d.supervisor = exSupOf('', d.contratoId); d.empresaId = (ct(d.contratoId) || {}).empresaId || d.empresaId; paint(); }
       else if (t.id === 'e_postoId') { d.supervisor = exSupOf(d.postoId, d.contratoId) || d.supervisor; paint(); }
-      else if (['e_clinicaId', 'e_funcaoId', 'e_data', 'e_validadeDias', 'e_empresaId'].includes(t.id) || t.closest('.ex-exs') || t.name === 'e_tipo') paint();
+      else if (t.id === 'e_clinicaId') { d.valores = {}; paint(); }
+      else if (['e_funcaoId', 'e_data', 'e_validadeDias', 'e_empresaId'].includes(t.id) || t.closest('.ex-exs') || t.name === 'e_tipo') paint();
     });
     $('#e_novoColab', root).onclick = () => { exEncRead(root); EXENC.wantColab = true; editRec('excolab', { contratoId: EXENC.draft.contratoId || '', funcaoId: EXENC.draft.funcaoId || '' }); };
     $('#e_sugerir', root).onclick = () => { exEncRead(root); const d = EXENC.draft, f = exBy('exfuncoes', d.funcaoId); if (!f) return toast('Selecione a função primeiro.', 'warn'); if (!(f.exames || []).length) return toast('Esta função não tem exames previstos configurados (cadastre em Cadastros › Funções, conforme o PCMSO validado).', 'warn'); d.exames = exUniq([...(d.exames || []), ...f.exames.filter(id => exBy('exexames', id))]); paint(); toast('Exames sugeridos pela configuração da função: confirme antes de emitir.', 'ok'); };
