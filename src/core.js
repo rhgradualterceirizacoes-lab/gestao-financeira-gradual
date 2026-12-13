@@ -43,7 +43,7 @@ const STATUS8 = ['Não iniciado', 'Pendente', 'Em andamento', 'Em conferência',
 const stClass = s => ({ 'Concluído': 'ok', 'Enviado': 'g', 'Pago': 'ok', 'Recebido': 'ok', 'Regularizado': 'ok', 'Válida': 'ok', 'Emitida': 'info', 'Ativo': 'ok', 'Paga': 'ok',
   'Pendente': 'warn', 'Em andamento': 'info', 'Em conferência': 'nv', 'Atrasado': 'err', 'Vencido': 'err', 'Vencida': 'err', 'Em atraso': 'err', 'Cancelada': 'err', 'Cancelado': 'err',
   'Parcial': 'warn', 'A vencer': 'info', 'Aberto': 'info', 'Em aberto': 'info', 'Renegociado': 'nv', 'Substituída': 'nv', 'Próxima do vencimento': 'warn', 'Arquivado': '', 'Encerrado': '',
-  'Suspenso': 'warn', 'Em implantação': 'info', 'Aberta': 'ok', 'Encerrada': '', 'Alta': 'err', 'Média': 'warn', 'Baixa': 'info', 'Crítica': 'err', 'Não aplicável': '', 'Não iniciado': '' }[s] || '');
+  'Suspenso': 'warn', 'Em implantação': 'info', 'Aberta': 'ok', 'Encerrada': '', 'Alta': 'err', 'Média': 'warn', 'Baixa': 'info', 'Crítica': 'err', 'Não aplicável': '', 'Não iniciado': '', 'Gerência': 'g', 'Administrativo': 'nv' }[s] || '');
 const tag = s => s ? `<span class="tag ${stClass(s)}">${esc(s)}</span>` : '<span class="muted">—</span>';
 
 /* ---------- Checklist padrão (8 categorias) ---------- */
@@ -147,7 +147,7 @@ async function removeRec(store, id, desc) {
   markSaved();
 }
 async function audit(acao, store, recId, desc) {
-  const l = { id: uid(), ts: Date.now(), acao, store, recId, desc: String(desc || '').slice(0, 300), quem: typeof SESS !== 'undefined' && SESS.perfil ? PERFIS[SESS.perfil] + ' · ' + ESCOPOS[SESS.escopo] : '' };
+  const l = { id: uid(), ts: Date.now(), acao, store, recId, desc: String(desc || '').slice(0, 300), quem: typeof quemTxt === 'function' ? quemTxt() : '' };
   S.log.push(l); await DB.put('log', l);
   if (S.log.length > 6000) { const old = S.log.sort((a, b) => a.ts - b.ts).splice(0, S.log.length - 5000); for (const o of old) await DB.del('log', o.id); }
 }

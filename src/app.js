@@ -49,7 +49,8 @@ function renderShell() {
   $('#brandSub').textContent = e ? (e.nomeFantasia || e.razaoSocial).toUpperCase() : SESS.escopo && SESS.escopo !== 'Ambas' ? SESS.escopo.toUpperCase() : APP.sub;
   const ve = visEmpresas(); const lblC = SESS.escopo === 'Corin' ? 'Corin — consolidado' : SESS.escopo === 'Gradual' ? 'Gradual — consolidado' : 'Grupo — visão consolidada';
   $('#selEmp').innerHTML = optList((ve.length === 1 && UI.allowed ? [] : [{ v: '', l: lblC }]).concat(ve.map(x => ({ v: x.id, l: x.nomeFantasia || x.razaoSocial }))), UI.empresa);
-  $('#userBox').innerHTML = SESS.perfil ? `<span class="tag ${isGer() ? 'g' : 'nv'}" title="Perfil e empresa">${icon(isGer() ? 'shield-check' : 'user')} ${PERFIS[SESS.perfil]} · ${esc(ESCOPOS[SESS.escopo])}</span>` : '';
+  $('#userBox').innerHTML = SESS.perfil ? `<button class="tag ${isGer() ? 'g' : 'nv'}" id="userTag" style="border:0;cursor:pointer" title="${esc(SESS.nome)} · clique para alterar sua senha">${icon(isGer() ? 'shield-check' : 'user')} ${esc(SESS.nome.split(' ')[0])} · ${PERFIS[SESS.perfil]} · ${esc(ESCOPOS[SESS.escopo])}</button>` : '';
+  const ut = $('#userTag'); if (ut) ut.onclick = minhaSenha;
   $('#selComp').innerHTML = optList(compOptions(), UI.comp);
   const navV = NAV.filter((n, i) => { if (n.length > 1) return can(n[0]); for (let j = i + 1; j < NAV.length && NAV[j].length > 1; j++) if (can(NAV[j][0])) return true; return false; });
   $('#nav').innerHTML = navV.map((n, i) => n.length === 1 ? `<div class="grp">${n[0]}</div>` : `<a href="#/${n[0]}" data-r="${n[0]}" title="${n[1]}"><span class="n">${pad(NAV.filter(x => x.length > 1).indexOf(n) + 1)}</span>${icon(n[2])}<span>${n[1]}</span>${n[0] === 'notificacoes' ? '<b class="bd" id="navBadge" style="display:none"></b>' : ''}</a>`).join('');

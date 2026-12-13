@@ -6,23 +6,19 @@ Arquivo único (`index.html`), executado no navegador, sem instalação.
 
 ## Acesso (login)
 
-Ao abrir, o sistema pede:
+Cada pessoa entra com o **próprio usuário e senha**, escolhendo a empresa: **Gradual**, **Corin** (Vigilância e Apoio) ou **Gradual e Corin** (visão consolidada).
 
-- **Empresa:** Gradual, Corin (Vigilância e Apoio) ou Gradual e Corin (visão consolidada).
-- **Perfil:** **Gerência** ou **Administrativo**.
-- **Senha.**
+- **Primeiro acesso:** cadastra-se o primeiro usuário da **Gerência** (nome, usuário e senha).
+- **Usuários:** em **Configurações › Usuários e acesso**, somente a Gerência cadastra, edita, desativa ou exclui usuários. Cada usuário tem perfil **Gerência** ou **Administrativo**, e o Administrativo tem as empresas que pode acessar definidas pela Gerência. A Gerência pode ter mais de uma pessoa, cada uma com o seu usuário.
+- **Senhas:** quem cadastra o usuário define uma senha provisória, e no primeiro login a pessoa é convidada a trocá-la. Cada um pode trocar a própria senha clicando no seu nome, no topo da tela. A Gerência pode redefinir a senha de qualquer usuário, mas ninguém vê senhas. Elas ficam guardadas apenas como hash com salt.
+- **Permissões do Administrativo:** a Gerência escolhe os módulos liberados, se o Administrativo pode excluir registros e o tempo de inatividade para encerrar a sessão.
+- **Auditoria:** entradas, saídas e alterações ficam no registro de alterações, com o nome de quem fez.
 
-No **primeiro acesso**, define-se a senha da Gerência. Em **Configurações › Acesso e senhas**, somente a Gerência:
-
-- cadastra, troca ou bloqueia a senha do Administrativo;
-- escolhe quais empresas e módulos o Administrativo pode acessar, e se ele pode excluir registros;
-- define o tempo de inatividade para encerrar a sessão.
-
-As senhas são guardadas apenas como hash com salt. Os acessos (entrada e saída) ficam no registro de alterações. Este é um controle de acesso local para uso compartilhado do computador: os dados continuam no navegador e não substituem a autenticação em servidor.
+Este é um controle de acesso local para uso compartilhado do computador. Os dados continuam no navegador e não substituem a autenticação em servidor.
 
 ## Como usar
 
-1. Baixe o `index.html` e abra-o diretamente no **Chrome** ou **Edge** (duplo clique), ou use o site do GitHub Pages. Entre como Gerência.
+1. Baixe o `index.html` e abra-o diretamente no **Chrome** ou **Edge** (duplo clique), ou use o site do GitHub Pages. Entre com um usuário da Gerência.
 2. Em **Configurações › Importação**, envie a planilha `.xlsx`. Revise a prévia (nomes semelhantes, uniões, empresa de cada contrato, inconsistências) e confirme.
 3. Em **Clientes e Contratos › Conferência**, atribua a empresa a cada contrato e confirme nomes semelhantes como distintos ou unifique.
 4. Complete o cadastro dos contratos (CNPJ, valor mensal, dias de faturamento e vencimento, prazos) e ajuste **Regras e checklist** de cada cliente.
