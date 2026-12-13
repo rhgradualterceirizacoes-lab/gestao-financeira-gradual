@@ -8,6 +8,32 @@ const NAV = [
 ];
 const TITLES = Object.fromEntries(NAV.filter(n => n.length > 1).map(n => [n[0], n[1]]));
 TITLES.importacao = 'Importação da planilha original';
+TITLES.inicio = 'Início';
+/* Áreas (grupos do menu) exibidas após o login */
+const AREAS = (() => { const out = []; let cur = null; NAV.forEach(n => { if (n.length === 1) { cur = { nome: n[0], mods: [] }; out.push(cur); } else cur.mods.push(n); }); return out; })();
+const AREA_INFO = {
+  'Visão geral': { ic: 'layout-dashboard', cor: '#0A2D5E', desc: 'Dashboard executivo, empresas e cadastro de clientes e contratos.' },
+  'Financeiro': { ic: 'wallet', cor: '#0F5A61', desc: 'Contas a receber e a pagar, fluxo de caixa, faturamento, medições e notas fiscais.' },
+  'Prestação de contas e pessoal': { ic: 'clipboard-check', cor: '#1D4C86', desc: 'Checklists por contrato, benefícios, folha, FGTS, DCTFWeb, certidões e rescisões.' },
+  'Gestão': { ic: 'briefcase', cor: '#2C8790', desc: 'Documentos, calendário de obrigações, DRE, indicadores, relatórios e plano de ação.' },
+  'Sistema': { ic: 'settings', cor: '#5B6670', desc: 'Notificações, configurações, usuários e acesso, importação e backup.' }
+};
+const areaDe = r => (AREAS.find(g => g.mods.some(m => m[0] === r)) || (r === 'importacao' ? AREAS.find(g => g.nome === 'Sistema') : null) || {}).nome || '';
+UI.area = '';
+V.inicio = host => {
+  const resumo = {
+    'Visão geral': () => `${S.contratos.filter(c => !c.arquivado && (c.status || 'Ativo') === 'Ativo' && empOk(c.empresaId)).length} contrato(s) ativo(s)`,
+    'Financeiro': () => { const n = S.receber.filter(r => matchEmp(r) && CALC.rec(r).st === 'Em atraso').length, m = S.pagar.filter(p => matchEmp(p) && CALC.pag(p).st === 'Vencido').length; return n || m ? `<span style="color:var(--err)">${n} a receber em atraso · ${m} conta(s) vencida(s)</span>` : 'Nenhum título em atraso'; },
+    'Prestação de contas e pessoal': () => { const n = S.prestacoes.filter(p => matchEmp(p) && CALC.prest(p).cor === 'err').length; return n ? `<span style="color:var(--err)">${n} prestação(ões) atrasada(s)</span>` : 'Nenhuma prestação atrasada'; },
+    'Gestão': () => `${S.planos.filter(p => matchEmp(p) && !['Concluído', 'Cancelado'].includes(p.status)).length} plano(s) de ação aberto(s)`,
+    'Sistema': () => { const n = notificacoes().filter(x => !x.lida).length; return n ? `<span style="color:var(--err)">${n} notificação(ões) não lida(s)</span>` : 'Sem notificações pendentes'; }
+  };
+  const areas = AREAS.map(g => Object.assign({}, g, { mods: g.mods.filter(m => can(m[0])) })).filter(g => g.mods.length);
+  host.innerHTML = `<div class="ini-head"><div><h2>Olá, ${esc((SESS.nome || '').split(' ')[0])}</h2><p class="muted">Selecione a área que deseja acessar · ${esc(ESCOPOS[SESS.escopo] || '')} · ${esc(PERFIS[SESS.perfil] || '')}</p></div></div>
+  <div class="ini-grid">${areas.map(g => { const i = AREA_INFO[g.nome] || {}; return `<div class="ini-card" style="--ac:${i.cor || 'var(--navy)'}" data-area="${esc(g.nome)}" tabindex="0" role="button" aria-label="Abrir ${esc(g.nome)}"><div class="ini-top"><span class="ini-ic">${icon(i.ic || 'folder')}</span><div><b>${esc(g.nome)}</b><div class="small muted">${esc(i.desc || '')}</div></div></div><div class="ini-res small">${(resumo[g.nome] || (() => ''))()}</div><div class="ini-mods">${g.mods.map(m => `<a href="#/${m[0]}" data-mod="${m[0]}">${icon(m[2])} ${esc(m[1])}</a>`).join('')}</div><span class="ini-go">${icon('arrow-right')} Entrar</span></div>`; }).join('')}</div>`;
+  const abrir = nome => { const g = areas.find(x => x.nome === nome); if (!g) return; UI.area = nome; try { sessionStorage.setItem('gf360.area', nome); } catch (e) { } go(g.mods[0][0]); };
+  $$('[data-area]', host).forEach(c => { c.onclick = e => { const m = e.target.closest('[data-mod]'); if (m) { e.preventDefault(); e.stopPropagation(); UI.area = c.dataset.area; go(m.dataset.mod); return; } abrir(c.dataset.area); }; c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(c.dataset.area); } }; });
+};
 const SUBT = { dashboard: 'Indicadores atualizados automaticamente a partir dos registros', prestacao: 'Checklists por contrato, controle mensal e acompanhamento de envio', fgts: 'Matriz anual por posto e lançamentos', fluxo: 'Previsto × realizado, contas e conciliação', notas: 'Controle de notas fiscais, boletos e retenções', importacao: 'Importação com prévia, conferência e relatório de inconsistências' };
 UI.qs = {};
 let CUR_PATH = '';
@@ -15,7 +41,9 @@ function go(path) { CUR_PATH = path; try { history.pushState(null, '', '#/' + pa
 function route(path) {
   const h = (typeof path === 'string' ? path : (location.hash.replace(/^#\/?/, '') || CUR_PATH)) || 'dashboard'; CUR_PATH = h; const [r, q] = h.split('?');
   if (!SESS.perfil) return;
-  UI.route = (V[r] ? r : 'dashboard');
+  UI.route = (V[r] ? r : 'inicio');
+  if (UI.route !== 'inicio') { const ar = areaDe(UI.route); if (ar) UI.area = ar; } else UI.area = '';
+  if (UI.navShown !== UI.area) renderNav();
   if (!can(UI.route)) { UI.qs = {}; $('#view').innerHTML = `<div class="empty card">${icon('lock')}<b>Acesso restrito.</b><br>Este módulo não está liberado para o perfil ${esc(PERFIS[SESS.perfil])}. Solicite à Gerência.</div>`; $('#pgTitle').textContent = TITLES[UI.route] || ''; refreshIcons($('#view')); return; }
   UI.qs = Object.fromEntries(new URLSearchParams(q || ''));
   if (UI.qs.comp && UI.qs.comp !== UI.comp) { UI.comp = UI.qs.comp; PREF.set('comp', UI.comp); renderShell(); }
@@ -25,8 +53,9 @@ function render() {
   if (!SESS.perfil) return;
   UI.charts.forEach(c => { try { c.destroy(); } catch (e) { } }); UI.charts = [];
   $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === UI.route));
+  document.body.classList.toggle('on-inicio', UI.route === 'inicio');
   $('#pgTitle').textContent = TITLES[UI.route] || '';
-  $('#pgSub').textContent = (SUBT[UI.route] || '') + (UI.empresa ? ' · ' + empNome(UI.empresa) : ' · Grupo consolidado');
+  $('#pgSub').textContent = (UI.route === 'inicio' ? 'Escolha a área de trabalho' : (UI.area ? UI.area + (SUBT[UI.route] ? ' · ' + SUBT[UI.route] : '') : (SUBT[UI.route] || ''))) + (UI.empresa ? ' · ' + empNome(UI.empresa) : ' · Grupo consolidado');
   const v = $('#view');
   try { V[UI.route](v); } catch (e) { console.error(e); v.innerHTML = `<div class="card" style="border-left:4px solid var(--err)"><b>Erro ao exibir esta tela.</b><pre class="small" style="white-space:pre-wrap">${esc(e.stack || e.message)}</pre></div>`; }
   refreshIcons(v); updateBadge();
@@ -52,9 +81,22 @@ function renderShell() {
   $('#userBox').innerHTML = SESS.perfil ? `<button class="tag ${isGer() ? 'g' : 'nv'}" id="userTag" style="border:0;cursor:pointer" title="${esc(SESS.nome)} · clique para alterar sua senha">${icon(isGer() ? 'shield-check' : 'user')} ${esc(SESS.nome.split(' ')[0])} · ${PERFIS[SESS.perfil]} · ${esc(ESCOPOS[SESS.escopo])}</button>` : '';
   const ut = $('#userTag'); if (ut) ut.onclick = minhaSenha;
   $('#selComp').innerHTML = optList(compOptions(), UI.comp);
-  const navV = NAV.filter((n, i) => { if (n.length > 1) return can(n[0]); for (let j = i + 1; j < NAV.length && NAV[j].length > 1; j++) if (can(NAV[j][0])) return true; return false; });
-  $('#nav').innerHTML = navV.map((n, i) => n.length === 1 ? `<div class="grp">${n[0]}</div>` : `<a href="#/${n[0]}" data-r="${n[0]}" title="${n[1]}"><span class="n">${pad(NAV.filter(x => x.length > 1).indexOf(n) + 1)}</span>${icon(n[2])}<span>${n[1]}</span>${n[0] === 'notificacoes' ? '<b class="bd" id="navBadge" style="display:none"></b>' : ''}</a>`).join('');
+  renderNav();
   refreshIcons($('#side')); refreshIcons($('#top')); updateBadge();
+}
+function renderNav() {
+  const ar = UI.route === 'inicio' ? '' : UI.area; UI.navShown = ar;
+  let html = `<a href="#/inicio" data-r="inicio" class="nav-home" title="Início — todas as áreas">${icon('layout-grid')}<span>${ar ? 'Todas as áreas' : 'Início'}</span></a>`;
+  if (!ar) {
+    html += `<div class="grp">Áreas</div>` + AREAS.filter(g => g.mods.some(m => can(m[0]))).map(g => `<a href="javascript:void 0" data-areanav="${esc(g.nome)}" title="${esc(g.nome)}">${icon((AREA_INFO[g.nome] || {}).ic || 'folder')}<span>${esc(g.nome)}</span>${g.nome === 'Sistema' ? '<b class="bd" id="navBadge" style="display:none"></b>' : ''}</a>`).join('');
+  } else {
+    const g = AREAS.find(x => x.nome === ar);
+    html += `<div class="grp">${esc(ar)}</div>` + g.mods.filter(m => can(m[0])).map(n => `<a href="#/${n[0]}" data-r="${n[0]}" title="${n[1]}"><span class="n">${pad(NAV.filter(x => x.length > 1).indexOf(n) + 1)}</span>${icon(n[2])}<span>${n[1]}</span>${n[0] === 'notificacoes' ? '<b class="bd" id="navBadge" style="display:none"></b>' : ''}</a>`).join('');
+  }
+  $('#nav').innerHTML = html;
+  $$('[data-areanav]', $('#nav')).forEach(x => x.onclick = () => { const g = AREAS.find(y => y.nome === x.dataset.areanav); const m = g.mods.find(mm => can(mm[0])); UI.area = g.nome; go(m[0]); });
+  $$('#nav a').forEach(x => x.classList.toggle('on', x.dataset.r === UI.route));
+  refreshIcons($('#side')); updateBadge();
 }
 function updateBadge() { const n = notificacoes().filter(x => !x.lida).length; const b = $('#navBadge'), t = $('#bellBadge'); [b, t].forEach(x => { if (!x) return; x.textContent = n > 99 ? '99+' : n; x.style.display = n ? '' : 'none'; }); }
 function setEmpresa(id) { UI.empresa = id; PREF.set('empresa', id); renderShell(); render(); }
@@ -90,6 +132,7 @@ async function init() {
   $('#mobtog').onclick = () => document.body.classList.toggle('mob-open');
   $('#themeBtn').onclick = () => { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); render(); };
   $('#bellBtn').onclick = () => go('notificacoes');
+  $('#side .brand').style.cursor = 'pointer'; $('#side .brand').title = 'Início — todas as áreas'; $('#side .brand').onclick = () => go('inicio');
   const gs = $('#gsearch'); gs.oninput = debounce(e => globalSearch(e.target.value), 200);
   gs.onkeydown = e => { if (e.key === 'Escape') { gs.value = ''; globalSearch(''); } };
   document.addEventListener('click', e => { if (!e.target.closest('.gsearch')) $('#gres').style.display = 'none'; if (e.target.closest('#gres a')) { $('#gres').style.display = 'none'; gs.value = ''; } if (e.target.closest('#nav a')) document.body.classList.remove('mob-open'); });

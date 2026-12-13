@@ -42,7 +42,7 @@ const usuarioAtual = () => usuarios().find(u => u.id === SESS.userId);
 const normLogin = s => norm(String(s || '').trim()).replace(/\s+/g, '.');
 const isGer = () => SESS.perfil === 'gerencia';
 const escoposUsuario = u => u.perfil === 'gerencia' ? ['Gradual', 'Corin', 'Ambas'] : (u.escopos || []);
-function can(modulo) { if (!SESS.perfil) return false; if (isGer()) return true; if (modulo === 'excluir') return !!acesso().adminExcluir; if (modulo === 'importacao') return (acesso().adminModulos || []).includes('configuracoes'); return (acesso().adminModulos || []).includes(modulo); }
+function can(modulo) { if (!SESS.perfil) return false; if (modulo === 'inicio' || isGer()) return true; if (modulo === 'excluir') return !!acesso().adminExcluir; if (modulo === 'importacao') return (acesso().adminModulos || []).includes('configuracoes'); return (acesso().adminModulos || []).includes(modulo); }
 
 /* Logomarcas: definidas no cadastro de Empresas; LOGO_PADRAO permite embutir as logos no arquivo */
 const LOGO_PADRAO = {
@@ -106,7 +106,7 @@ function telaLogin(onOk) {
     };
     setTimeout(() => { const i = $(primeiro ? '#lgn' : '#lgu', ov); i && i.focus(); }, 30);
   };
-  const entrar = async (u, escopo, desc) => { Object.assign(SESS, { userId: u.id, nome: u.nome, perfil: u.perfil, escopo, ts: Date.now() }); sessSave(); u.ultimoAcesso = Date.now(); await save('config', cfg(), { nolog: true, silent: true }); await audit('Acesso', 'login', u.id, `${desc}: ${quemTxt()}`); ov.remove(); onOk(); };
+  const entrar = async (u, escopo, desc) => { Object.assign(SESS, { userId: u.id, nome: u.nome, perfil: u.perfil, escopo, ts: Date.now() }); sessSave(); u.ultimoAcesso = Date.now(); await save('config', cfg(), { nolog: true, silent: true }); await audit('Acesso', 'login', u.id, `${desc}: ${quemTxt()}`); ov.remove(); onOk(true); };
   const esqueci = () => {
     const m = modal({ title: 'Esqueci minha senha', size: 'sm', ic: 'key-round', body: `<p>As senhas não podem ser recuperadas. <b>Peça a um usuário da Gerência</b> para redefinir a sua senha em Configurações › Usuários e acesso.</p><p class="small muted">Se nenhum usuário da Gerência conseguir entrar, a única saída é apagar os dados deste navegador e restaurar um backup (que traz os usuários e senhas da época do backup). Digite <b>APAGAR</b> para apagar todos os dados locais:</p><input id="fgx" style="width:100%">`, foot: `<button class="btn" data-x>Fechar</button><button class="btn d" id="fgok">Apagar dados</button>` });
     m.el.style.zIndex = 600;
@@ -127,11 +127,11 @@ function minhaSenha() {
   $('#msok', m.el).onclick = async () => { if (hashSenha($('#ms0', m.el).value, u.salt) !== u.hash) return toast('Senha atual incorreta.', 'err'); const p = $('#ms1', m.el).value; if (p.length < 6) return toast('Nova senha com no mínimo 6 caracteres.', 'warn'); if (p !== $('#ms2', m.el).value) return toast('As senhas não conferem.', 'warn'); u.salt = uid() + uid(); u.hash = hashSenha(p, u.salt); u.senhaEm = Date.now(); u.trocarSenha = false; await save('config', cfg(), { desc: 'Senha alterada pelo próprio usuário: ' + u.nome }); m.close(); toast('Senha alterada.', 'ok'); };
 }
 
-function iniciarSessao() {
+function iniciarSessao(doLogin) {
   const ua = usuarioAtual(); if (ua && ua.trocarSenha) setTimeout(() => { toast('Você está usando uma senha provisória. Defina sua própria senha.', 'warn', 6000); minhaSenha(); }, 400);
   aplicarEscopo(); renderShell();
-  const h = (location.hash.replace(/^#\/?/, '') || PREF.get('route', 'dashboard'));
-  route(can(h.split('?')[0]) ? h : 'dashboard');
+  if (doLogin === true) { UI.area = ''; go('inicio'); }
+  else { const h = (location.hash.replace(/^#\/?/, '') || PREF.get('route', 'inicio')); route(can(h.split('?')[0]) ? h : 'inicio'); }
   const crit = notificacoes().filter(n => !n.lida && n.nivel === 'err').length; if (crit) setTimeout(() => toast(`${crit} alerta(s) crítico(s) na Central de Notificações.`, 'err', 6000), 600);
 }
 function acessoView(b) {

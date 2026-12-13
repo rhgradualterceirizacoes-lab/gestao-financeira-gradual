@@ -16,6 +16,10 @@ Cada pessoa entra com o **próprio usuário e senha**, escolhendo a empresa: **G
 
 Este é um controle de acesso local para uso compartilhado do computador. Os dados continuam no navegador e não substituem a autenticação em servidor.
 
+## Tela inicial (áreas)
+
+Depois do login, o sistema mostra as áreas de trabalho: **Visão geral**, **Financeiro**, **Prestação de contas e pessoal**, **Gestão** e **Sistema**. Cada uma vem com um resumo (títulos em atraso, prestações atrasadas, notificações) e os módulos liberados para o usuário. Ao escolher uma área, o menu lateral passa a mostrar só os módulos dela. **Todas as áreas**, no topo do menu, ou um clique nas logos voltam à tela inicial.
+
 ## Como usar
 
 1. Baixe o `index.html` e abra-o diretamente no **Chrome** ou **Edge** (duplo clique), ou use o site do GitHub Pages. Entre com um usuário da Gerência.

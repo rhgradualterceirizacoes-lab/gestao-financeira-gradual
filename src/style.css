@@ -158,6 +158,20 @@ tr.na td.act,tr.na td:first-child{opacity:1}
 .emp-logo.has-img{border:0}
 [data-theme=dark] .emp-logo.has-img img,[data-theme=dark] .lg-logos img{filter:brightness(0) invert(1)}
 #mobtog{display:none}
+.ini-head h2{margin:0;font-size:24px;color:var(--navy)}[data-theme=dark] .ini-head h2{color:#E6EBF3}
+.ini-head p{margin:4px 0 18px}
+.ini-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.ini-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow);cursor:pointer;display:flex;flex-direction:column;gap:12px;position:relative;border-top:5px solid var(--ac);transition:transform .15s,box-shadow .15s}
+.ini-card:hover,.ini-card:focus-visible{transform:translateY(-2px);box-shadow:0 10px 28px rgba(10,45,94,.15);outline:none}
+.ini-top{display:flex;gap:12px;align-items:flex-start}.ini-top b{font-size:16px}
+.ini-ic{width:46px;height:46px;border-radius:12px;background:var(--ac);color:#fff;display:grid;place-items:center;flex-shrink:0}.ini-ic svg.lucide{width:24px;height:24px}
+.ini-res{background:var(--card-2);border-radius:8px;padding:6px 10px}
+.ini-mods{display:flex;flex-wrap:wrap;gap:6px}
+.ini-mods a{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:4px 9px;border-radius:14px;background:var(--mute-soft);color:var(--text);text-decoration:none}
+.ini-mods a:hover{background:var(--ac);color:#fff}.ini-mods a svg.lucide{width:13px;height:13px}
+.ini-go{margin-top:auto;align-self:flex-end;font-weight:600;color:var(--ac);font-size:13px;display:inline-flex;gap:6px;align-items:center}
+[data-theme=dark] .ini-go{color:#8FD0D5}
+#nav a.nav-home{background:rgba(255,255,255,.08);margin-bottom:4px}
 .brand-imgs{display:none}
 #side .brand.has-logo{flex-direction:column;align-items:stretch;gap:6px}
 #side .brand.has-logo .logo,#side .brand.has-logo .brand-txt{display:none}
