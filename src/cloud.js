@@ -101,9 +101,19 @@ const CLOUD = (() => {
   C.msgErro = e => ({ 'auth/invalid-credential': 'Usuário ou senha incorretos.', 'auth/wrong-password': 'Usuário ou senha incorretos.', 'auth/user-not-found': 'Usuário ou senha incorretos.', 'auth/invalid-email': 'Usuário inválido (use letras, números e ponto).', 'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos e tente de novo.', 'auth/email-already-in-use': 'Este usuário já existe no Firebase.', 'auth/weak-password': 'Senha fraca: use no mínimo 6 caracteres.', 'auth/network-request-failed': 'Sem conexão com a internet.', 'permission-denied': 'Sem permissão no banco compartilhado. Confira se as regras de segurança foram publicadas no Firebase.' }[e && e.code] || ('Erro: ' + ((e && (e.message || e.code)) || e)));
   /* ---------- envio dos dados deste navegador para a nuvem ---------- */
   C.lerLocal = async () => { const out = {}; let n = 0; for (const s of STORES) { try { out[s] = await DB.local.all(s); } catch (e) { out[s] = []; } n += out[s].length; } return { stores: out, total: n }; };
+  /* Configuração vinda de backup ou de outro navegador: mantém o que não existe nela (ex.: configurações de exames,
+     criadas depois) e, no banco compartilhado, mantém as permissões de acesso atuais (usuários ficam no Firebase). */
+  C.mesclarConfig = cm => {
+    if (!cm) return cm; const at = (S.config || []).find(x => x.id === 'main') || {};
+    const r = Object.assign({}, at, cm);
+    Object.keys(at).forEach(k => { if (at[k] && typeof at[k] === 'object' && !Array.isArray(at[k]) && cm[k] && typeof cm[k] === 'object' && !Array.isArray(cm[k]) && k !== 'acesso') r[k] = Object.assign({}, at[k], cm[k]); });
+    if (C.on) { r.acesso = Object.assign({}, cm.acesso || {}, at.acesso || {}); delete r.acesso.usuarios; }
+    return r;
+  };
   C.enviarLocal = async (dados, progresso) => {
-    const cfgL = (dados.stores.config || []).find(c => c.id === 'main'); if (cfgL && cfgL.acesso) { cfgL.acesso = Object.assign({}, cfgL.acesso); delete cfgL.acesso.usuarios; }
-    for (const s of STORES) { const arr = dados.stores[s] || []; progresso && progresso(s); await C.clear(s); if (arr.length) { C.bulk(s, arr); await C.flush(); } }
+    const i = (dados.stores.config || []).findIndex(c => c.id === 'main'); if (i >= 0) dados.stores.config[i] = C.mesclarConfig(dados.stores.config[i]);
+    // tabela vazia neste navegador não apaga o que já está no banco compartilhado
+    for (const s of STORES) { const arr = dados.stores[s] || []; progresso && progresso(s); if (!arr.length) continue; await C.clear(s); C.bulk(s, arr); await C.flush(); }
   };
   C.consoleUsuarios = () => C.cfg && C.cfg.projectId ? `https://console.firebase.google.com/project/${C.cfg.projectId}/authentication/users` : 'https://console.firebase.google.com/';
   return C;

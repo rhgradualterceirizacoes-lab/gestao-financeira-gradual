@@ -127,6 +127,7 @@ function globalSearch(q) {
 async function posCarga(local) {
   if (!local) { try { await loadAll(); } catch (e) { console.error('Preparação dos dados:', e); } }
   try { await corrigirAliasContratos(); } catch (e) { console.warn('Correção de contratos:', e); }
+  try { await separarContratosUnificados(); } catch (e) { console.warn('Contratos separados:', e); }
   try { await corrigirFGTSPorEmpresa(); } catch (e) { console.warn('Correção FGTS:', e); }
   try { await exSeed(); } catch (e) { console.warn('Cadastros base de exames:', e); }
   if (UI.empresa && !emp(UI.empresa)) UI.empresa = '';

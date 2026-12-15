@@ -92,12 +92,14 @@ function propostaContratosFin(res) {
     const e = empresaPorNome(c.empresa);
     const q = { corin: /CORIN/i.test(c.empresa), sub: /CORIN/i.test(c.empresa) ? (/APOIO/i.test(c.empresa) ? 'APOIO' : 'VIG') : '', empresaId: e ? e.id : '', forte: true };
     const cod = IMP.normI(c.chave.split(/\s+-\s+|\s/)[0]);
-    const porCod = lista.find(x => x.codigo && IMP.normI(x.codigo) === cod);
+    const arqUnif = S.contratos.find(x => x.arquivado && x.codigo && IMP.normI(x.codigo) === cod && alvoUnificacao(x));
+    const porCod = lista.find(x => x.codigo && IMP.normI(x.codigo) === cod) || (arqUnif ? alvoUnificacao(arqUnif) : null);
     let cands = porCod ? [{ x: porCod, s: 1.5 }] : IMP.candidatos([nomeCurto, c.cliente], q, lista).map(k => ({ x: k.x, s: Math.round((k.s * (soFgts(k.x) ? 0.8 : 1) + (temChecklist(k.x) ? 0.15 : 0)) * 100) / 100 })).sort((a, b) => b.s - a.s);
-    return { i, c, nomeCurto, empresaId: e ? e.id : '', incluir: true, cands, aviso: !e && c.empresa ? `Empresa "${c.empresa}" não encontrada no cadastro.` : '' };
+    return { i, c, nomeCurto, empresaId: e ? e.id : '', incluir: true, cands, unif: arqUnif && porCod && !lista.some(x => x.codigo && IMP.normI(x.codigo) === cod) ? porCod.id : '', aviso: [!e && c.empresa ? `Empresa "${c.empresa}" não encontrada no cadastro.` : '', arqUnif && porCod && !lista.some(x => x.codigo && IMP.normI(x.codigo) === cod) ? `${arqUnif.codigo} foi unificado em ${porCod.nome}${porCod.codigo ? ' (' + porCod.codigo + ')' : ''}: os lançamentos vão para ele.` : ''].filter(Boolean).join(' ') };
   });
   const usados = new Set();
-  props.map(p => ({ p, k: IMP.escolher(p.cands) })).filter(o => o.k).sort((a, b) => b.k.s - a.k.s).forEach(({ p, k }) => { if (usados.has(k.x.id)) return; p.destino = 'EX:' + k.x.id; p.score = k.s; usados.add(k.x.id); });
+  props.filter(p => !p.unif).map(p => ({ p, k: IMP.escolher(p.cands) })).filter(o => o.k).sort((a, b) => b.k.s - a.k.s).forEach(({ p, k }) => { if (usados.has(k.x.id)) return; p.destino = 'EX:' + k.x.id; p.score = k.s; usados.add(k.x.id); });
+  props.forEach(p => { if (p.unif) { p.destino = 'EX:' + p.unif; p.score = 1.5; } });
   props.forEach(p => { if (!p.destino) { p.destino = 'NOVO'; p.score = 0; } const alt = p.cands.find(k => 'EX:' + k.x.id !== p.destino && k.s >= 0.5); p.sug = alt || null; });
   // nomes repetidos entre contratos novos (ex.: dois "CAXANGA") recebem a empresa no nome
   const cont = {}; props.forEach(p => { const k = IMP.normI(p.nomeCurto); cont[k] = (cont[k] || 0) + 1; });
@@ -169,7 +171,7 @@ async function aplicarImportFin(res, props, opts) {
     cts.push(x); ctMap[IMP.normI(c.chave)] = x.id;
   }
   if (cts.length) await saveMany('contratos', cts, `Importação financeira: ${ctNovo} contrato(s) novo(s), ${ctAtual} atualizado(s)`);
-  const ctId = chave => { if (!chave) return ''; const k = IMP.normI(chave); if (ctMap[k]) return ctMap[k]; const cod = IMP.normI(chave.split(/\s+-\s+/)[0]); const byCod = S.contratos.find(x => x.codigo && IMP.normI(x.codigo) === cod); if (byCod) return byCod.id; const best = Object.keys(ctMap).map(kk => ({ kk, s: IMP.score(chave, kk) })).sort((a, b) => b.s - a.s)[0]; return best && best.s >= 0.85 ? ctMap[best.kk] : ''; };
+  const ctId = chave => { if (!chave) return ''; const k = IMP.normI(chave); if (ctMap[k]) return ctMap[k]; const cod = IMP.normI(chave.split(/\s+-\s+/)[0]); const byCod = S.contratos.find(x => !x.arquivado && x.codigo && IMP.normI(x.codigo) === cod) || alvoUnificacao(S.contratos.find(x => x.arquivado && x.codigo && IMP.normI(x.codigo) === cod)); if (byCod) return byCod.id; const best = Object.keys(ctMap).map(kk => ({ kk, s: IMP.score(chave, kk) })).sort((a, b) => b.s - a.s)[0]; return best && best.s >= 0.85 ? ctMap[best.kk] : ''; };
   // cadastros auxiliares
   const C = cfg();
   if (opts.cad) {

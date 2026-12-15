@@ -140,7 +140,7 @@ async function unificar(keep, drop, silent) {
       r.contratoId = keep.id; await save(st, r, { silent: true });
     }
   }
-  drop.arquivado = true; drop.obs = (drop.obs || '') + `\nUnificado em ${keep.nome} em ${fmtDate(today())}.`; await save('contratos', drop, { desc: 'Unificação: ' + drop.nome + ' → ' + keep.nome });
+  drop.arquivado = true; drop.unificadoEm = keep.id; drop.obs = (drop.obs || '') + `\nUnificado em ${keep.nome} em ${fmtDate(today())}.`; await save('contratos', drop, { desc: 'Unificação: ' + drop.nome + ' → ' + keep.nome });
   if (!silent) toast('Contratos unificados.', 'ok');
 }
 /* Contratos do controle geral (Planilha1) confirmados pelo usuário: TRADE CENTER CORIN = CT-025, TRADE CENTER = CT-026 */
@@ -151,6 +151,42 @@ async function corrigirAliasContratos() {
     const drop = S.contratos.find(c => !c.arquivado && !c.codigo && c !== keep && IMP.normI(c.nome) === nome);
     if (keep && drop) { await unificar(keep, drop, true); n++; }
   }
+  return n;
+}
+/* Contrato arquivado por unificação → contrato ativo em que foi unificado (campo unificadoEm ou texto "Unificado em NOME em dd/mm/aaaa") */
+function alvoUnificacao(c) {
+  if (!c || !c.arquivado) return null;
+  if (c.unificadoEm) { const k = S.contratos.find(x => x.id === c.unificadoEm && !x.arquivado); if (k) return k; }
+  const m = /Unificado em (.+?) em \d{2}\/\d{2}\/\d{4}/.exec(c.obs || ''); if (!m) return null;
+  return S.contratos.find(x => !x.arquivado && x !== c && IMP.normI(x.nome) === IMP.normI(m[1])) || null;
+}
+/* Contratos que o usuário pediu para manter separados (CT-025 Trade Center Corin / CT-026 Trade Center).
+   Se um backup ou dados antigos trouxerem a unificação de volta, desfaz: reativa o contrato e devolve os lançamentos
+   importados pelo código de contrato escrito na planilha. O FGTS depois segue a empresa do lançamento. */
+const MANTER_SEPARADOS = [['CT-025', 'CT-026']];
+const codPlanilha = r => { const seg = String(r.importKey || '').split('|')[5] || ''; const m = /^CT\s*-?\s*0*(\d+)/i.exec(seg.trim()); return m ? 'CT-' + m[1].padStart(3, '0') : ''; };
+async function separarContratosUnificados() {
+  let n = 0;
+  for (const par of MANTER_SEPARADOS) {
+    for (const cod of par) {
+      if (S.contratos.some(c => !c.arquivado && c.codigo === cod)) continue;
+      const c = S.contratos.find(x => x.arquivado && x.codigo === cod && alvoUnificacao(x) && par.includes(alvoUnificacao(x).codigo));
+      if (!c) continue;
+      const alvo = alvoUnificacao(c);
+      c.arquivado = false; delete c.unificadoEm; c.obs = (c.obs || '').split('\n').filter(l => !/^Unificado em /.test(l.trim())).join('\n').trim();
+      await save('contratos', c, { desc: `Contrato ${cod} reativado: mantido separado de ${alvo.codigo} (a unificação tinha voltado com dados antigos)` });
+      for (const st of ['pagar', 'receber', 'notas']) {
+        const mov = S[st].filter(r => r.contratoId === alvo.id && codPlanilha(r) === cod && !(st === 'pagar' && /^FGTS/i.test(r.categoria || '')));
+        mov.forEach(r => { r.contratoId = c.id; });
+        if (mov.length) await saveMany(st, mov, `${mov.length} lançamento(s) devolvido(s) ao ${cod} pelo código da planilha`);
+      }
+      // FGTS: vale a empresa do lançamento
+      const fg = S.pagar.filter(r => r.contratoId === alvo.id && /^FGTS/i.test(r.categoria || '') && r.empresaId === c.empresaId && r.empresaId !== alvo.empresaId);
+      fg.forEach(r => { r.contratoId = c.id; }); if (fg.length) await saveMany('pagar', fg, `FGTS devolvido ao ${cod} pela empresa do lançamento`);
+      n++;
+    }
+  }
+  if (n && typeof sincronizarFGTS === 'function') await sincronizarFGTS();
   return n;
 }
 

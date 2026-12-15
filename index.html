@@ -609,9 +609,19 @@ const CLOUD = (() => {
   C.msgErro = e => ({ 'auth/invalid-credential': 'Usuário ou senha incorretos.', 'auth/wrong-password': 'Usuário ou senha incorretos.', 'auth/user-not-found': 'Usuário ou senha incorretos.', 'auth/invalid-email': 'Usuário inválido (use letras, números e ponto).', 'auth/too-many-requests': 'Muitas tentativas. Aguarde alguns minutos e tente de novo.', 'auth/email-already-in-use': 'Este usuário já existe no Firebase.', 'auth/weak-password': 'Senha fraca: use no mínimo 6 caracteres.', 'auth/network-request-failed': 'Sem conexão com a internet.', 'permission-denied': 'Sem permissão no banco compartilhado. Confira se as regras de segurança foram publicadas no Firebase.' }[e && e.code] || ('Erro: ' + ((e && (e.message || e.code)) || e)));
   /* ---------- envio dos dados deste navegador para a nuvem ---------- */
   C.lerLocal = async () => { const out = {}; let n = 0; for (const s of STORES) { try { out[s] = await DB.local.all(s); } catch (e) { out[s] = []; } n += out[s].length; } return { stores: out, total: n }; };
+  /* Configuração vinda de backup ou de outro navegador: mantém o que não existe nela (ex.: configurações de exames,
+     criadas depois) e, no banco compartilhado, mantém as permissões de acesso atuais (usuários ficam no Firebase). */
+  C.mesclarConfig = cm => {
+    if (!cm) return cm; const at = (S.config || []).find(x => x.id === 'main') || {};
+    const r = Object.assign({}, at, cm);
+    Object.keys(at).forEach(k => { if (at[k] && typeof at[k] === 'object' && !Array.isArray(at[k]) && cm[k] && typeof cm[k] === 'object' && !Array.isArray(cm[k]) && k !== 'acesso') r[k] = Object.assign({}, at[k], cm[k]); });
+    if (C.on) { r.acesso = Object.assign({}, cm.acesso || {}, at.acesso || {}); delete r.acesso.usuarios; }
+    return r;
+  };
   C.enviarLocal = async (dados, progresso) => {
-    const cfgL = (dados.stores.config || []).find(c => c.id === 'main'); if (cfgL && cfgL.acesso) { cfgL.acesso = Object.assign({}, cfgL.acesso); delete cfgL.acesso.usuarios; }
-    for (const s of STORES) { const arr = dados.stores[s] || []; progresso && progresso(s); await C.clear(s); if (arr.length) { C.bulk(s, arr); await C.flush(); } }
+    const i = (dados.stores.config || []).findIndex(c => c.id === 'main'); if (i >= 0) dados.stores.config[i] = C.mesclarConfig(dados.stores.config[i]);
+    // tabela vazia neste navegador não apaga o que já está no banco compartilhado
+    for (const s of STORES) { const arr = dados.stores[s] || []; progresso && progresso(s); if (!arr.length) continue; await C.clear(s); C.bulk(s, arr); await C.flush(); }
   };
   C.consoleUsuarios = () => C.cfg && C.cfg.projectId ? `https://console.firebase.google.com/project/${C.cfg.projectId}/authentication/users` : 'https://console.firebase.google.com/';
   return C;
@@ -1590,12 +1600,14 @@ function propostaContratosFin(res) {
     const e = empresaPorNome(c.empresa);
     const q = { corin: /CORIN/i.test(c.empresa), sub: /CORIN/i.test(c.empresa) ? (/APOIO/i.test(c.empresa) ? 'APOIO' : 'VIG') : '', empresaId: e ? e.id : '', forte: true };
     const cod = IMP.normI(c.chave.split(/\s+-\s+|\s/)[0]);
-    const porCod = lista.find(x => x.codigo && IMP.normI(x.codigo) === cod);
+    const arqUnif = S.contratos.find(x => x.arquivado && x.codigo && IMP.normI(x.codigo) === cod && alvoUnificacao(x));
+    const porCod = lista.find(x => x.codigo && IMP.normI(x.codigo) === cod) || (arqUnif ? alvoUnificacao(arqUnif) : null);
     let cands = porCod ? [{ x: porCod, s: 1.5 }] : IMP.candidatos([nomeCurto, c.cliente], q, lista).map(k => ({ x: k.x, s: Math.round((k.s * (soFgts(k.x) ? 0.8 : 1) + (temChecklist(k.x) ? 0.15 : 0)) * 100) / 100 })).sort((a, b) => b.s - a.s);
-    return { i, c, nomeCurto, empresaId: e ? e.id : '', incluir: true, cands, aviso: !e && c.empresa ? `Empresa "${c.empresa}" não encontrada no cadastro.` : '' };
+    return { i, c, nomeCurto, empresaId: e ? e.id : '', incluir: true, cands, unif: arqUnif && porCod && !lista.some(x => x.codigo && IMP.normI(x.codigo) === cod) ? porCod.id : '', aviso: [!e && c.empresa ? `Empresa "${c.empresa}" não encontrada no cadastro.` : '', arqUnif && porCod && !lista.some(x => x.codigo && IMP.normI(x.codigo) === cod) ? `${arqUnif.codigo} foi unificado em ${porCod.nome}${porCod.codigo ? ' (' + porCod.codigo + ')' : ''}: os lançamentos vão para ele.` : ''].filter(Boolean).join(' ') };
   });
   const usados = new Set();
-  props.map(p => ({ p, k: IMP.escolher(p.cands) })).filter(o => o.k).sort((a, b) => b.k.s - a.k.s).forEach(({ p, k }) => { if (usados.has(k.x.id)) return; p.destino = 'EX:' + k.x.id; p.score = k.s; usados.add(k.x.id); });
+  props.filter(p => !p.unif).map(p => ({ p, k: IMP.escolher(p.cands) })).filter(o => o.k).sort((a, b) => b.k.s - a.k.s).forEach(({ p, k }) => { if (usados.has(k.x.id)) return; p.destino = 'EX:' + k.x.id; p.score = k.s; usados.add(k.x.id); });
+  props.forEach(p => { if (p.unif) { p.destino = 'EX:' + p.unif; p.score = 1.5; } });
   props.forEach(p => { if (!p.destino) { p.destino = 'NOVO'; p.score = 0; } const alt = p.cands.find(k => 'EX:' + k.x.id !== p.destino && k.s >= 0.5); p.sug = alt || null; });
   // nomes repetidos entre contratos novos (ex.: dois "CAXANGA") recebem a empresa no nome
   const cont = {}; props.forEach(p => { const k = IMP.normI(p.nomeCurto); cont[k] = (cont[k] || 0) + 1; });
@@ -1667,7 +1679,7 @@ async function aplicarImportFin(res, props, opts) {
     cts.push(x); ctMap[IMP.normI(c.chave)] = x.id;
   }
   if (cts.length) await saveMany('contratos', cts, `Importação financeira: ${ctNovo} contrato(s) novo(s), ${ctAtual} atualizado(s)`);
-  const ctId = chave => { if (!chave) return ''; const k = IMP.normI(chave); if (ctMap[k]) return ctMap[k]; const cod = IMP.normI(chave.split(/\s+-\s+/)[0]); const byCod = S.contratos.find(x => x.codigo && IMP.normI(x.codigo) === cod); if (byCod) return byCod.id; const best = Object.keys(ctMap).map(kk => ({ kk, s: IMP.score(chave, kk) })).sort((a, b) => b.s - a.s)[0]; return best && best.s >= 0.85 ? ctMap[best.kk] : ''; };
+  const ctId = chave => { if (!chave) return ''; const k = IMP.normI(chave); if (ctMap[k]) return ctMap[k]; const cod = IMP.normI(chave.split(/\s+-\s+/)[0]); const byCod = S.contratos.find(x => !x.arquivado && x.codigo && IMP.normI(x.codigo) === cod) || alvoUnificacao(S.contratos.find(x => x.arquivado && x.codigo && IMP.normI(x.codigo) === cod)); if (byCod) return byCod.id; const best = Object.keys(ctMap).map(kk => ({ kk, s: IMP.score(chave, kk) })).sort((a, b) => b.s - a.s)[0]; return best && best.s >= 0.85 ? ctMap[best.kk] : ''; };
   // cadastros auxiliares
   const C = cfg();
   if (opts.cad) {
@@ -2463,7 +2475,7 @@ async function unificar(keep, drop, silent) {
       r.contratoId = keep.id; await save(st, r, { silent: true });
     }
   }
-  drop.arquivado = true; drop.obs = (drop.obs || '') + `\nUnificado em ${keep.nome} em ${fmtDate(today())}.`; await save('contratos', drop, { desc: 'Unificação: ' + drop.nome + ' → ' + keep.nome });
+  drop.arquivado = true; drop.unificadoEm = keep.id; drop.obs = (drop.obs || '') + `\nUnificado em ${keep.nome} em ${fmtDate(today())}.`; await save('contratos', drop, { desc: 'Unificação: ' + drop.nome + ' → ' + keep.nome });
   if (!silent) toast('Contratos unificados.', 'ok');
 }
 /* Contratos do controle geral (Planilha1) confirmados pelo usuário: TRADE CENTER CORIN = CT-025, TRADE CENTER = CT-026 */
@@ -2474,6 +2486,42 @@ async function corrigirAliasContratos() {
     const drop = S.contratos.find(c => !c.arquivado && !c.codigo && c !== keep && IMP.normI(c.nome) === nome);
     if (keep && drop) { await unificar(keep, drop, true); n++; }
   }
+  return n;
+}
+/* Contrato arquivado por unificação → contrato ativo em que foi unificado (campo unificadoEm ou texto "Unificado em NOME em dd/mm/aaaa") */
+function alvoUnificacao(c) {
+  if (!c || !c.arquivado) return null;
+  if (c.unificadoEm) { const k = S.contratos.find(x => x.id === c.unificadoEm && !x.arquivado); if (k) return k; }
+  const m = /Unificado em (.+?) em \d{2}\/\d{2}\/\d{4}/.exec(c.obs || ''); if (!m) return null;
+  return S.contratos.find(x => !x.arquivado && x !== c && IMP.normI(x.nome) === IMP.normI(m[1])) || null;
+}
+/* Contratos que o usuário pediu para manter separados (CT-025 Trade Center Corin / CT-026 Trade Center).
+   Se um backup ou dados antigos trouxerem a unificação de volta, desfaz: reativa o contrato e devolve os lançamentos
+   importados pelo código de contrato escrito na planilha. O FGTS depois segue a empresa do lançamento. */
+const MANTER_SEPARADOS = [['CT-025', 'CT-026']];
+const codPlanilha = r => { const seg = String(r.importKey || '').split('|')[5] || ''; const m = /^CT\s*-?\s*0*(\d+)/i.exec(seg.trim()); return m ? 'CT-' + m[1].padStart(3, '0') : ''; };
+async function separarContratosUnificados() {
+  let n = 0;
+  for (const par of MANTER_SEPARADOS) {
+    for (const cod of par) {
+      if (S.contratos.some(c => !c.arquivado && c.codigo === cod)) continue;
+      const c = S.contratos.find(x => x.arquivado && x.codigo === cod && alvoUnificacao(x) && par.includes(alvoUnificacao(x).codigo));
+      if (!c) continue;
+      const alvo = alvoUnificacao(c);
+      c.arquivado = false; delete c.unificadoEm; c.obs = (c.obs || '').split('\n').filter(l => !/^Unificado em /.test(l.trim())).join('\n').trim();
+      await save('contratos', c, { desc: `Contrato ${cod} reativado: mantido separado de ${alvo.codigo} (a unificação tinha voltado com dados antigos)` });
+      for (const st of ['pagar', 'receber', 'notas']) {
+        const mov = S[st].filter(r => r.contratoId === alvo.id && codPlanilha(r) === cod && !(st === 'pagar' && /^FGTS/i.test(r.categoria || '')));
+        mov.forEach(r => { r.contratoId = c.id; });
+        if (mov.length) await saveMany(st, mov, `${mov.length} lançamento(s) devolvido(s) ao ${cod} pelo código da planilha`);
+      }
+      // FGTS: vale a empresa do lançamento
+      const fg = S.pagar.filter(r => r.contratoId === alvo.id && /^FGTS/i.test(r.categoria || '') && r.empresaId === c.empresaId && r.empresaId !== alvo.empresaId);
+      fg.forEach(r => { r.contratoId = c.id; }); if (fg.length) await saveMany('pagar', fg, `FGTS devolvido ao ${cod} pela empresa do lançamento`);
+      n++;
+    }
+  }
+  if (n && typeof sincronizarFGTS === 'function') await sincronizarFGTS();
   return n;
 }
 
@@ -3249,14 +3297,14 @@ V.backup = host => {
     if (errs.length) return $('#bkp', b).innerHTML = `<div class="tag err">Validação falhou</div><ul class="small">${errs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
     $('#bkp', b).innerHTML = `<div class="tag ok">Backup válido</div><p class="small">Gerado em ${esc(new Date(d.exportadoEm).toLocaleString('pt-BR'))} · versão ${esc(d.versao)}<br>${Object.entries(d.stores).map(([s, a]) => `${s}: ${a.length}`).join(' · ')}${d.files ? ' · arquivos: ' + d.files.length : ' · sem arquivos'}</p><button class="btn d" id="bkgo">${icon('rotate-ccw')} Restaurar (substituir dados atuais)</button>`;
     refreshIcons(b);
-    $('#bkgo', b).onclick = async () => { const faltam = STORES.filter(x => !(x in d.stores) && S[x].length); if (!await confirmDlg(`Substituir os dados atuais pelo conteúdo do backup?${faltam.length ? `<br><br>O backup é de uma versão anterior e não tem: <b>${esc(faltam.join(', '))}</b>. Esses dados atuais serão <b>mantidos</b>.` : ''}${CLOUD.on ? '<br><br>A restauração vale para <b>todos os usuários</b> do banco compartilhado. Os usuários e senhas do backup não são restaurados (o acesso continua pelo Firebase).' : ''}`, { danger: true, ok: 'Restaurar' })) return; if (CLOUD.on) { const cm = (d.stores.config || []).find(x => x.id === 'main'); if (cm && cm.acesso) { cm.acesso = Object.assign({}, cm.acesso); delete cm.acesso.usuarios; } }
+    $('#bkgo', b).onclick = async () => { const faltam = STORES.filter(x => !(x in d.stores) && S[x].length); if (!await confirmDlg(`Substituir os dados atuais pelo conteúdo do backup?${faltam.length ? `<br><br>O backup é de uma versão anterior e não tem: <b>${esc(faltam.join(', '))}</b>. Esses dados atuais serão <b>mantidos</b>.` : ''}${CLOUD.on ? '<br><br>A restauração vale para <b>todos os usuários</b> do banco compartilhado. Os usuários e senhas do backup não são restaurados (o acesso continua pelo Firebase).' : ''}`, { danger: true, ok: 'Restaurar' })) return; if (d.stores.config) { const i = d.stores.config.findIndex(x => x.id === 'main'); if (i >= 0) d.stores.config[i] = CLOUD.mesclarConfig(d.stores.config[i]); }
       try { for (const s of STORES) { if (!(s in d.stores)) continue; await DB.clear(s); if (d.stores[s].length) await DB.bulk(s, d.stores[s]); } if (CLOUD.on) await CLOUD.flush(); if (d.files) { await DB.clear('files'); for (const x of d.files) await DB.put('files', { id: x.id, nome: x.nome, tipo: x.tipo, ts: x.ts, blob: b64Blob(x.data, x.tipo), tam: 0 }); } await loadAll(); await audit('Restauração', 'backup', '', 'Backup restaurado: ' + f.name); toast('Backup restaurado com sucesso. Entre novamente.', 'ok'); sair(); } catch (er) { console.error(er); toast('Falha na restauração: ' + esc(er.message), 'err', 8000); } };
   };
   const cu = $('#cldup', b); if (cu) cu.onclick = async () => {
     const L = await CLOUD.lerLocal(); if (!L.total) return toast('Este navegador não tem dados locais para enviar.', 'warn');
     const temNuvem = STORES.filter(x => x !== 'log' && x !== 'config').reduce((n, x) => n + S[x].length, 0);
     const resumo = STORES.filter(x => (L.stores[x] || []).length).map(x => `${x}: ${L.stores[x].length}`).join(' · ');
-    const t = await promptDlg(`<p>Este navegador tem <b>${fmtNum(L.total)}</b> registro(s) salvos localmente:</p><p class="small muted">${esc(resumo)}</p>${temNuvem ? `<p style="color:var(--err)"><b>Atenção:</b> o banco compartilhado já tem ${fmtNum(temNuvem)} registro(s). O envio <b>substitui</b> tudo o que está no banco compartilhado pelos dados deste navegador. Gere um backup antes.</p>` : '<p>O banco compartilhado está vazio.</p>'}<p>Os usuários e senhas locais <b>não</b> são enviados (o acesso agora é pelo Firebase). Os anexos continuam neste computador.</p><p>Digite <b>ENVIAR</b> para confirmar:</p>`, { multiline: false });
+    const t = await promptDlg(`<p>Este navegador tem <b>${fmtNum(L.total)}</b> registro(s) salvos localmente:</p><p class="small muted">${esc(resumo)}</p>${temNuvem ? `<p style="color:var(--err)"><b>Atenção:</b> o banco compartilhado já tem ${fmtNum(temNuvem)} registro(s). O envio <b>substitui</b>, no banco compartilhado, as tabelas listadas acima pelos dados deste navegador (as tabelas vazias aqui são mantidas). Se este computador tiver dados antigos, correções feitas depois serão perdidas. Gere um backup antes.</p>` : '<p>O banco compartilhado está vazio.</p>'}<p>Os usuários e senhas locais <b>não</b> são enviados (o acesso agora é pelo Firebase). Os anexos continuam neste computador.</p><p>Digite <b>ENVIAR</b> para confirmar:</p>`, { multiline: false });
     if (t !== 'ENVIAR') return t !== null && toast('Envio cancelado.', 'warn');
     const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = '<div class="md sm"><div class="mb"><b>Enviando dados…</b><p id="clp" class="small muted"></p></div></div>'; document.body.appendChild(ov);
     try { await CLOUD.enviarLocal(L, x => { $('#clp', ov).textContent = 'Tabela: ' + x; }); await audit('Importação', 'backup', '', `Dados locais enviados ao banco compartilhado: ${L.total} registro(s)`); ov.remove(); toast('Dados enviados ao banco compartilhado. Todos os usuários já veem estas informações.', 'ok', 8000); await posCarga(); render(); }
@@ -4664,6 +4712,7 @@ function globalSearch(q) {
 async function posCarga(local) {
   if (!local) { try { await loadAll(); } catch (e) { console.error('Preparação dos dados:', e); } }
   try { await corrigirAliasContratos(); } catch (e) { console.warn('Correção de contratos:', e); }
+  try { await separarContratosUnificados(); } catch (e) { console.warn('Contratos separados:', e); }
   try { await corrigirFGTSPorEmpresa(); } catch (e) { console.warn('Correção FGTS:', e); }
   try { await exSeed(); } catch (e) { console.warn('Cadastros base de exames:', e); }
   if (UI.empresa && !emp(UI.empresa)) UI.empresa = '';
