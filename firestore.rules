@@ -1,5 +1,6 @@
 rules_version = '2';
-// Regras de segurança do Gestão Financeira 360° (Gradual & Corin)
+// Regras de segurança do projeto gestao-gradual-corin:
+// Gestão Financeira 360° (coleções usuarios, meta, d_*) e Gestão Operacional (coleções op_*)
 // Publicar em: console do Firebase › Firestore Database › Regras
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -42,6 +43,51 @@ service cloud.firestore {
     // Demais tabelas do sistema (d_contratos, d_pagar, d_receber, d_exenc...): usuários ativos
     match /{colecao}/{doc} {
       allow read, write: if ativo() && colecao.matches('d_.*') && colecao != 'd_config';
+    }
+
+    // ===================== GESTÃO OPERACIONAL (coleções op_*) =====================
+    // Perfis do app operacional ficam em op_usuarios (separados dos perfis da Financeira).
+    function opPerfil() { return /databases/$(database)/documents/op_usuarios/$(request.auth.uid); }
+    function opMeta() { return /databases/$(database)/documents/op_meta/publico; }
+    function opDono() { return logado() && exists(opMeta()) && get(opMeta()).data.ownerUid == request.auth.uid; }
+    function opAtivo() { return opDono() || (logado() && exists(opPerfil()) && get(opPerfil()).data.get('ativo', true) != false); }
+    function opMaster() { return opDono() || (opAtivo() && get(opPerfil()).data.get('papel', '') == 'master'); }
+
+    // Indica se o app já tem Master (lido na tela de login)
+    match /op_meta/publico {
+      allow read: if true;
+      allow create: if logado() && request.resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if opDono();
+    }
+    // Usuários do app operacional: o Master cadastra; o primeiro acesso cria o Master junto com op_meta
+    match /op_usuarios/{uid} {
+      allow read: if opAtivo() || (logado() && request.auth.uid == uid);
+      allow create: if opMaster()
+        || (logado() && request.auth.uid == uid && !exists(opMeta())
+            && getAfter(opMeta()).data.ownerUid == uid && request.resource.data.papel == 'master');
+      allow update, delete: if opMaster();
+    }
+    // Contratos, empresas, funções, checklists e metas: todos leem, só o Master altera
+    match /op_cadastros/{doc=**} {
+      allow read: if opAtivo();
+      allow write: if opMaster();
+    }
+    match /op_metas/{doc} {
+      allow read: if opAtivo();
+      allow write: if opMaster();
+    }
+    // Lançamentos da equipe
+    match /op_registros/{doc} {
+      allow read, create, update: if opAtivo();
+      allow delete: if opMaster();
+    }
+    match /op_pontos/{doc} {
+      allow read, write: if opAtivo();
+    }
+    // Fotos comprimidas (até ~1 MB cada)
+    match /op_fotos/{doc} {
+      allow read, create: if opAtivo();
+      allow delete: if opMaster();
     }
   }
 }

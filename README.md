@@ -136,3 +136,7 @@ O código-fonte fica em `src/`. Para gerar o `index.html`:
 ```bash
 python3 build.py
 ```
+
+## Gestão Operacional
+
+O sistema de gestão operacional (vistorias, ocorrências, eventos extras e solicitações) fica na pasta [`operacional/`](operacional/) e é publicado em https://rhgradualterceirizacoes-lab.github.io/gestao-financeira-gradual/operacional/. Usa o mesmo projeto Firebase, em coleções próprias (`op_*`); as regras dos dois sistemas estão juntas em [`firestore.rules`](firestore.rules).
